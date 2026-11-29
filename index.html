@@ -1,0 +1,1774 @@
+<!doctype html>
+<html lang="es-AR" data-tema="noche">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="description" content="Planilla mensual de servicios adicionales">
+  <title>Administrador de Adicionales</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+/* Administrador de Adicionales — modo noche por defecto, botones grandes, alto contraste. */
+
+:root,
+[data-tema="noche"] {
+  --fondo: #0b0f14;
+  --superficie: #151b23;
+  --superficie-2: #1e2630;
+  --borde: #3a4656;
+  --texto: #f4f7fa;
+  --texto-suave: #b4c0cc;
+  --acento: #ffd23f;
+  --acento-texto: #111;
+  --ok: #4ade80;
+  --falta: #ffb020;
+  --falta-fondo: rgba(255, 176, 32, 0.12);
+  --peligro: #ff6b6b;
+  --cerrado: #2a2f36;
+  color-scheme: dark;
+}
+
+[data-tema="dia"] {
+  --fondo: #f3f5f8;
+  --superficie: #ffffff;
+  --superficie-2: #eef1f5;
+  --borde: #9aa6b4;
+  --texto: #0b0f14;
+  --texto-suave: #3d4a59;
+  --acento: #0b3d91;
+  --acento-texto: #fff;
+  --ok: #0f7a3a;
+  --falta: #9a5a00;
+  --falta-fondo: #fff3dc;
+  --peligro: #b3261e;
+  --cerrado: #e3e6ea;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+body.con-modal { overflow: hidden; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+.cargando { padding: 2rem; text-align: center; }
+
+/* ---------- Estructura ---------- */
+
+.cabecera {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--fondo);
+  border-bottom: 1px solid var(--borde);
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+}
+.cabecera h1 { margin: 0; font-size: 1.05rem; letter-spacing: .02em; color: var(--texto-suave); font-weight: 600; }
+
+main {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 12px 14px calc(96px + env(safe-area-inset-bottom));
+}
+
+.menu {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  background: var(--superficie);
+  border-top: 1px solid var(--borde);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.menu-item {
+  border: 0; background: none; min-height: 64px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: .8rem; color: var(--texto-suave); cursor: pointer;
+}
+.menu-icono { font-size: 1.45rem; line-height: 1; }
+.menu-item.activo { color: var(--acento); font-weight: 700; }
+.menu-item.activo .menu-icono { transform: scale(1.1); }
+
+.titulo-vista { margin: 6px 0 12px; font-size: 1.5rem; }
+.cabecera-vista { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 12px; }
+.cabecera-vista h2 { margin: 0; font-size: 1.5rem; }
+
+.banda-aviso { background: var(--falta-fondo); color: var(--falta); border-bottom: 1px solid var(--falta); padding: 8px 16px; font-weight: 600; font-size: .92rem; }
+
+/* ---------- Botones y campos ---------- */
+
+.btn {
+  min-height: 52px; padding: 0 18px;
+  border-radius: 12px; border: 2px solid var(--borde);
+  background: var(--superficie-2); color: var(--texto);
+  font-weight: 600; cursor: pointer;
+}
+.btn.primario { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+.btn.peligro { background: var(--peligro); border-color: var(--peligro); color: #fff; }
+.btn.peligro-borde { border-color: var(--peligro); color: var(--peligro); background: transparent; }
+.btn.chico { min-height: 44px; padding: 0 12px; font-size: .95rem; }
+.btn.ancho { width: 100%; margin-top: 12px; }
+main > .btn { width: 100%; margin-top: 12px; }
+
+.btn-icono {
+  min-width: 48px; min-height: 48px; border-radius: 12px;
+  border: 2px solid var(--borde); background: var(--superficie-2); color: var(--texto);
+  font-size: 1.2rem; cursor: pointer;
+}
+.btn-icono.grande { min-width: 56px; min-height: 56px; font-size: 2rem; line-height: 1; }
+
+.entrada {
+  width: 100%; min-height: 52px; padding: 10px 14px;
+  border-radius: 12px; border: 2px solid var(--borde);
+  background: var(--superficie); color: var(--texto);
+}
+.entrada:focus { border-color: var(--acento); outline: none; }
+input[type="search"].entrada { margin-bottom: 10px; }
+
+.campo { display: block; margin-bottom: 14px; }
+.campo-etiqueta { display: block; font-weight: 600; margin-bottom: 6px; }
+.ayuda { display: block; color: var(--texto-suave); font-size: .9rem; margin: 4px 0 10px; }
+
+.fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fila-botones { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+
+fieldset { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 14px 6px; margin: 0 0 14px; }
+legend { font-weight: 700; padding: 0 6px; }
+
+.opcion { display: flex; align-items: center; gap: 12px; min-height: 52px; cursor: pointer; }
+.opcion input { width: 24px; height: 24px; accent-color: var(--acento); flex: none; }
+.opcion span { display: flex; flex-direction: column; }
+.opcion small { color: var(--texto-suave); }
+
+.interruptor { display: flex; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; }
+.interruptor input { width: 26px; height: 26px; accent-color: var(--acento); }
+
+.dias-semana { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.chip-check { position: relative; }
+.chip-check input { position: absolute; opacity: 0; inset: 0; }
+.chip-check span {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 52px; min-height: 48px; border-radius: 10px;
+  border: 2px solid var(--borde); font-weight: 600;
+}
+.chip-check input:checked + span { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+.chip-check input:focus-visible + span { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+/* ---------- Tarjetas y listas ---------- */
+
+.tarjeta {
+  display: block; width: 100%; text-align: left;
+  background: var(--superficie); border: 1px solid var(--borde);
+  border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; color: var(--texto);
+}
+.tarjeta h2, .tarjeta h3 { margin: 0 0 10px; }
+.sobretitulo { margin: 0; color: var(--texto-suave); font-size: .9rem; text-transform: uppercase; letter-spacing: .05em; }
+.tarjeta-mes { cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.grilla-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grilla-2 .tarjeta { margin: 0; }
+.aviso-tarjeta { border-color: var(--falta); }
+
+.lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: 100%; min-height: 60px; padding: 10px 14px; text-align: left;
+  border-radius: 12px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); cursor: pointer;
+}
+.item small { color: var(--texto-suave); }
+.item.elegido { border: 2px solid var(--acento); }
+.item.inactivo { opacity: .7; }
+.etiqueta-aviso { color: var(--falta); font-size: .85rem; font-weight: 600; }
+.vacio-lista { color: var(--texto-suave); text-align: center; padding: 16px 0; }
+
+.lista-simple { list-style: none; padding: 0; margin: 0 0 4px; }
+.lista-simple li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+.lista-simple li:last-child { border-bottom: 0; }
+.lista-simple li span { color: var(--texto-suave); }
+.lista-simple li strong { text-align: right; }
+.lista-simple li.pendiente strong { color: var(--falta); }
+
+.pestanas { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; }
+.pestana {
+  flex: 1; min-height: 48px; padding: 0 14px; white-space: nowrap;
+  border-radius: 12px; border: 2px solid var(--borde); background: var(--superficie); color: var(--texto);
+  font-weight: 600; cursor: pointer;
+}
+.pestana.activa { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+
+.progreso { height: 10px; border-radius: 6px; background: var(--superficie-2); overflow: hidden; border: 1px solid var(--borde); }
+.progreso-barra { height: 100%; background: var(--ok); transition: width .2s; }
+
+/* ---------- Planilla mensual ---------- */
+
+.barra-mes { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; }
+.titulo-mes {
+  flex: 1; min-height: 56px; border: 0; background: none; color: var(--texto);
+  font-size: 1.6rem; font-weight: 800; cursor: pointer;
+}
+.resumen p { margin: 8px 0 4px; }
+.texto-falta { color: var(--falta); font-weight: 700; }
+.texto-ok { color: var(--ok); font-weight: 700; }
+.barra-acciones { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+
+.dia { background: var(--superficie); border: 1px solid var(--borde); border-radius: 16px; padding: 10px 12px; margin-bottom: 12px; }
+.dia.finde { border-style: dashed; }
+.dia-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.dia-cab h3 { margin: 0; font-size: 1.35rem; display: flex; align-items: baseline; gap: 8px; }
+.dia-cab h3 span { font-size: 1rem; font-weight: 600; color: var(--texto-suave); text-transform: capitalize; }
+
+.chip { font-size: .85rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--borde); color: var(--texto-suave); }
+.chip.ok { color: var(--ok); border-color: var(--ok); }
+.chip.falta { color: var(--falta); border-color: var(--falta); }
+
+.puesto { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--superficie-2); }
+.puesto-nombre { display: flex; flex-direction: column; font-weight: 600; font-size: .95rem; }
+.puesto-nombre small { color: var(--texto-suave); font-weight: 400; }
+
+.celda {
+  width: 100%; min-height: 54px; padding: 8px 12px;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px;
+  border-radius: 12px; border: 2px solid var(--borde); background: var(--superficie-2); color: var(--texto);
+  text-align: left; font-weight: 700; cursor: pointer;
+}
+.celda .nombre small { color: var(--texto-suave); font-weight: 600; }
+.celda .obs { color: var(--texto-suave); font-weight: 400; font-size: .85rem; }
+.celda.vacia { border: 2px dashed var(--falta); background: var(--falta-fondo); color: var(--falta); }
+.celda.cerrada { background: var(--cerrado); color: var(--texto-suave); border-style: solid; cursor: default; font-weight: 600; }
+
+.tramos { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.tramo { border: 1px solid var(--borde); border-radius: 12px; padding: 10px; }
+.tramo-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+
+/* ---------- Modales ---------- */
+
+#capa-modal:empty { display: none; }
+.modal-fondo {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(0, 0, 0, .65);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.modal {
+  width: 100%; max-width: 640px; max-height: 92vh;
+  display: flex; flex-direction: column;
+  background: var(--superficie); color: var(--texto);
+  border-radius: 20px 20px 0 0; border: 1px solid var(--borde);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.modal.completo { height: 96vh; max-height: 96vh; }
+.modal-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--borde); }
+.modal-cab h2 { margin: 0; font-size: 1.15rem; }
+.modal-cuerpo { padding: 14px; overflow-y: auto; flex: 1; }
+.modal-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--borde); }
+.modal-acciones .btn { flex: 1 1 auto; }
+.texto-grande { font-size: 1.15rem; }
+
+@media (min-width: 700px) {
+  .modal-fondo { align-items: center; }
+  .modal { border-radius: 20px; }
+}
+
+#toast {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--texto); color: var(--fondo);
+  padding: 12px 18px; border-radius: 12px; font-weight: 700; transition: .2s; max-width: 90vw; text-align: center;
+}
+#toast.visible { opacity: 1; transform: translate(-50%, 0); }
+#toast.error { background: var(--peligro); color: #fff; }
+
+/* ---------- Impresión (A4) ---------- */
+
+#impresion { display: none; }
+
+@page { size: A4 portrait; margin: 12mm 10mm; }
+
+@media print {
+  html, body { background: #fff !important; color: #000 !important; font-size: 10pt; }
+  #app, #capa-modal, #toast { display: none !important; }
+  #impresion { display: block !important; }
+
+  .hoja { color: #000; font-family: Arial, Helvetica, sans-serif; }
+  .hoja-cab { text-align: center; margin-bottom: 6mm; }
+  .hoja-cab h1 { font-size: 15pt; margin: 0 0 2mm; }
+  .hoja-dep { font-size: 11pt; font-weight: 700; margin: 0 0 1mm; }
+  .hoja-filtro { font-size: 9pt; margin: 0; color: #333; }
+  .hoja-pie { margin-top: 5mm; font-size: 8pt; color: #444; text-align: right; }
+
+  .tabla-impresion { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .tabla-impresion th, .tabla-impresion td {
+    border: 0.6pt solid #000; padding: 1.6mm 1.8mm; vertical-align: middle;
+    font-size: 9pt; overflow-wrap: anywhere;
+  }
+  .tabla-impresion thead { display: table-header-group; }
+  .tabla-impresion th { background: #e6e6e6 !important; font-weight: 700; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tabla-impresion .grupo-dia { break-inside: avoid; page-break-inside: avoid; }
+  .tabla-impresion .grupo-dia tr:first-child td { border-top: 1.4pt solid #000; }
+  .tabla-impresion .col-fecha { font-weight: 700; }
+  .tabla-impresion .col-dia { text-transform: capitalize; }
+  .tabla-impresion .col-efectivo { font-weight: 700; }
+  .tabla-impresion .fila-cerrada td { color: #555; font-style: italic; }
+}
+
+</style>
+</head>
+<body>
+  <div id="app"><p class="cargando">Cargando…</p></div>
+  <div id="capa-modal"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="impresion" aria-hidden="true"></div>
+  <noscript>Esta app necesita JavaScript activado.</noscript>
+  <script>
+(() => {
+  // diagrama-adicionales/js/datos/db.js
+  var NOMBRE = "administrador-adicionales";
+  var conexion, memoria = null, enMemoria = () => !!memoria;
+  function abrir() {
+    return conexion || (conexion = new Promise((res, rej) => {
+      let r = indexedDB.open(NOMBRE, 1);
+      r.onupgradeneeded = () => {
+        r.result.objectStoreNames.contains("datos") || r.result.createObjectStore("datos");
+      }, r.onsuccess = () => res(r.result), r.onerror = () => rej(r.error);
+    })), conexion;
+  }
+  async function operar(modo2, fn) {
+    if (!memoria)
+      try {
+        await abrir();
+      } catch {
+        memoria = /* @__PURE__ */ new Map();
+      }
+    if (memoria) return operarMemoria(fn);
+    let d = await abrir();
+    return new Promise((res, rej) => {
+      let t = d.transaction("datos", modo2), salida = fn(t.objectStore("datos"));
+      t.oncomplete = () => res(typeof salida == "function" ? salida() : salida?.result), t.onerror = () => rej(t.error), t.onabort = () => rej(t.error);
+    });
+  }
+  var escribir = (clave, valor) => operar("readwrite", (s) => s.put(valor, clave));
+  function todos() {
+    return operar("readonly", (s) => {
+      let claves = s.getAllKeys(), valores = s.getAll();
+      return () => claves.result.map((k, i) => [k, valores.result[i]]);
+    });
+  }
+  function reemplazarTodo(pares) {
+    return operar("readwrite", (s) => {
+      s.clear();
+      for (let [k, v] of pares) s.put(v, k);
+    });
+  }
+  function operarMemoria(fn) {
+    let salida = fn({
+      put: (v, k) => (memoria.set(k, structuredClone(v)), {}),
+      clear: () => (memoria.clear(), {}),
+      getAllKeys: () => ({ result: [...memoria.keys()] }),
+      getAll: () => ({ result: [...memoria.values()].map((v) => structuredClone(v)) })
+    });
+    return Promise.resolve(typeof salida == "function" ? salida() : salida?.result);
+  }
+
+  // diagrama-adicionales/js/core/config-inicial.js
+  var JERARQUIAS = ["Subtte.", "Ofl.", "Ofl. Ayte.", "Sgto.", "Ppal."];
+  function uid() {
+    return crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  function configInicial() {
+    return {
+      version: 1,
+      referencia: "2026-02-27",
+      // primera fecha conocida de la rotación
+      intervalo: 3,
+      // cada cuántos días hay adicional
+      mostrarFinde: !0,
+      dependencia: "",
+      // nombre que va en el encabezado de la planilla impresa
+      objetivos: [
+        {
+          id: "casa",
+          nombre: "Casa de la Provincia",
+          grupo: "otro",
+          dias: [0, 1, 2, 3, 4, 5, 6],
+          puestos: [
+            { id: "casa-dia", nombre: "07 hs a 19 hs", ingreso: "07:00", salida: "19:00" },
+            { id: "casa-noche", nombre: "19 hs a 07 hs", ingreso: "19:00", salida: "07:00" }
+          ]
+        },
+        {
+          id: "nacion",
+          nombre: "Bco. Nación",
+          grupo: "banco",
+          dias: [1, 2, 3, 4, 5],
+          puestos: [
+            { id: "nacion-largo", nombre: "Largo", ingreso: "07:15", salida: "Cierre del tesoro" },
+            { id: "nacion-corto", nombre: "Corto", ingreso: "08:15", salida: "13:00" }
+          ]
+        },
+        {
+          id: "provincia",
+          nombre: "Bco. Provincia",
+          grupo: "banco",
+          dias: [1, 2, 3, 4, 5],
+          puestos: [
+            { id: "provincia-largo", nombre: "Largo", ingreso: "07:00", salida: "Cierre del tesoro" },
+            { id: "provincia-corto", nombre: "Corto", ingreso: "08:00", salida: "Cuando se va el último cliente" }
+          ]
+        },
+        {
+          id: "anses",
+          nombre: "ANSES",
+          grupo: "anses",
+          dias: [1, 2, 3, 4, 5],
+          puestos: [{ id: "anses", nombre: "", ingreso: "08:00", salida: "A confirmar" }]
+        }
+      ],
+      feriados: []
+      // { id, fecha, motivo, cierran: [idObjetivo] }
+    };
+  }
+  function completarConfig(cfg) {
+    let base = configInicial(), res = { ...base, ...cfg || {} };
+    for (let k of ["objetivos", "feriados"]) Array.isArray(res[k]) || (res[k] = base[k]);
+    return res;
+  }
+  var nombreEfectivo = (e) => e ? [e.apellido, e.nombre].filter(Boolean).join(" ") : "(efectivo borrado)", nombreConJerarquia = (e) => e ? [e.jerarquia, e.apellido, e.nombre].filter(Boolean).join(" ") : "(efectivo borrado)", nombrePuesto = (o, p) => [o.nombre, p.nombre].filter(Boolean).join(" ");
+  function normalizar(s) {
+    return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  }
+  var porApellido = (a, b) => normalizar(`${a.apellido} ${a.nombre}`).localeCompare(normalizar(`${b.apellido} ${b.nombre}`));
+  function efectivosEjemplo() {
+    return [
+      ["Sgto.", "EJEMPLO", "Ana", "Dependencia de ejemplo A"],
+      ["Ofl.", "PRUEBA", "Juan", "Dependencia de ejemplo A"],
+      ["Subtte.", "FICTICIO", "Laura", "Dependencia de ejemplo B"],
+      ["Ppal.", "MUESTRA", "Pedro", "Dependencia de ejemplo A"],
+      ["Ofl. Ayte.", "DEMO", "Sofía", "Dependencia de ejemplo B"],
+      ["Sgto.", "MODELO", "Carlos", "Dependencia de ejemplo C"],
+      ["Ofl.", "SIMULADO", "Marta", "Dependencia de ejemplo C"],
+      ["Ppal.", "INVENTADO", "Diego", "Dependencia de ejemplo A"]
+    ].map(([jerarquia, apellido, nombre, dependencia]) => ({
+      id: uid(),
+      jerarquia,
+      apellido,
+      nombre,
+      dependencia,
+      activo: !0,
+      ejemplo: !0
+    }));
+  }
+
+  // diagrama-adicionales/js/core/fechas.js
+  var DIAS_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"], DIAS_CORTO = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MESES = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre"
+  ], dos = (n) => String(n).padStart(2, "0");
+  function aMs(iso) {
+    let [a, m, d] = iso.split("-").map(Number);
+    return Date.UTC(a, m - 1, d);
+  }
+  function hoyISO() {
+    let d = /* @__PURE__ */ new Date();
+    return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
+  }
+  function diferenciaDias(desde, hasta) {
+    return Math.round((aMs(hasta) - aMs(desde)) / 864e5);
+  }
+  function diaSemana(iso) {
+    return new Date(aMs(iso)).getUTCDay();
+  }
+  function mod(a, n) {
+    return (a % n + n) % n;
+  }
+  function claveMes(anio, mes) {
+    return `${anio}-${dos(mes)}`;
+  }
+  function diasDelMes(anio, mes) {
+    let n = new Date(Date.UTC(anio, mes, 0)).getUTCDate(), res = [];
+    for (let d = 1; d <= n; d++) res.push(`${anio}-${dos(mes)}-${dos(d)}`);
+    return res;
+  }
+  function fechasAdicional(anio, mes, { referencia, intervalo = 3, extra = [], quitadas = [] }) {
+    let prefijo = claveMes(anio, mes), set = /* @__PURE__ */ new Set();
+    if (referencia && intervalo > 0)
+      for (let d of diasDelMes(anio, mes))
+        mod(diferenciaDias(referencia, d), intervalo) === 0 && set.add(d);
+    for (let d of extra) d.startsWith(prefijo) && set.add(d);
+    for (let d of quitadas) set.delete(d);
+    return [...set].sort();
+  }
+  var fmtDM = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`, fmtDMA = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
+  var nombreMes = (anio, mes) => `${MESES[mes - 1][0].toUpperCase()}${MESES[mes - 1].slice(1)} ${anio}`;
+  function mesSiguiente(anio, mes, delta = 1) {
+    let t = anio * 12 + (mes - 1) + delta;
+    return [Math.floor(t / 12), t % 12 + 1];
+  }
+
+  // diagrama-adicionales/js/datos/repo.js
+  var estado = {
+    config: configInicial(),
+    efectivos: [],
+    meses: {}
+    // 'AAAA-MM' -> { asig: { 'fecha|puesto': [{ efectivoId, desde?, hasta? }] }, obs: { 'fecha|puesto': 'texto' } }
+  };
+  async function cargar() {
+    let pares = await todos();
+    estado.config = configInicial(), estado.efectivos = [], estado.meses = {};
+    for (let [k, v] of pares)
+      k === "config" ? estado.config = completarConfig(v) : k === "efectivos" ? estado.efectivos = Array.isArray(v) ? v : [] : k.startsWith("mes:") && (estado.meses[k.slice(4)] = normalizarMes(v));
+    pares.length || await guardar("config");
+  }
+  function normalizarMes(v) {
+    return { asig: v?.asig || {}, obs: v?.obs || {} };
+  }
+  async function guardar(nombre) {
+    let valor;
+    nombre === "config" ? valor = estado.config : nombre === "efectivos" ? valor = estado.efectivos : nombre.startsWith("mes:") && (valor = estado.meses[nombre.slice(4)]), await escribir(nombre, valor);
+  }
+  function datosMes(claveMes2) {
+    var _a;
+    return (_a = estado.meses)[claveMes2] || (_a[claveMes2] = { asig: {}, obs: {} }), estado.meses[claveMes2];
+  }
+  var guardarMes = (claveMes2) => guardar(`mes:${claveMes2}`), FIRMA = "administrador-adicionales";
+  function armarRespaldo() {
+    return {
+      app: FIRMA,
+      version: 1,
+      creado: (/* @__PURE__ */ new Date()).toISOString(),
+      config: estado.config,
+      efectivos: estado.efectivos,
+      meses: estado.meses
+    };
+  }
+  function validarRespaldo(obj) {
+    if (!obj || obj.app !== FIRMA) throw new Error("El archivo no es un respaldo de esta app.");
+    if (!Array.isArray(obj.efectivos) || typeof obj.meses != "object" || !obj.config)
+      throw new Error("El respaldo está incompleto o dañado.");
+    return obj;
+  }
+  async function restaurar(obj) {
+    validarRespaldo(obj);
+    let pares = [["config", completarConfig(obj.config)], ["efectivos", obj.efectivos]];
+    for (let [k, v] of Object.entries(obj.meses))
+      /^\d{4}-\d{2}$/.test(k) && pares.push([`mes:${k}`, normalizarMes(v)]);
+    await reemplazarTodo(pares), await cargar();
+  }
+  var nombreArchivoRespaldo = () => `adicionales-respaldo-${hoyISO()}.json`;
+
+  // diagrama-adicionales/js/navegacion.js
+  var hoy = hoyISO(), nav = {
+    // Mes que muestra la planilla. Si ya pasó la mitad del mes, arranca en el siguiente.
+    mes: (() => {
+      let a = Number(hoy.slice(0, 4)), m = Number(hoy.slice(5, 7));
+      return Number(hoy.slice(8)) < 15 ? [a, m] : m === 12 ? [a + 1, 1] : [a, m + 1];
+    })(),
+    irA: () => {
+    }
+  };
+
+  // diagrama-adicionales/js/ui.js
+  function h(tag, props, ...hijos) {
+    let el = document.createElement(tag), valorDiferido;
+    if (props)
+      for (let [k, v] of Object.entries(props))
+        v == null || v === !1 || (k.startsWith("on") && typeof v == "function" ? el.addEventListener(k.slice(2).toLowerCase(), v) : k === "class" ? el.className = v : k === "value" ? valorDiferido = v : k === "checked" ? el.checked = !!v : v === !0 ? el.setAttribute(k, "") : el.setAttribute(k, v));
+    return agregar(el, hijos), valorDiferido !== void 0 && (el.value = valorDiferido), el;
+  }
+  function agregar(el, hijos) {
+    for (let c of hijos)
+      c == null || c === !1 || (Array.isArray(c) ? agregar(el, c) : el.append(c instanceof Node ? c : String(c)));
+  }
+  function abrirModal({ titulo, cuerpo, acciones = [], completo = !1, foco = !0 }) {
+    let capa = document.getElementById("capa-modal"), fondo = h("div", { class: "modal-fondo" }), caja = h(
+      "div",
+      { class: `modal${completo ? " completo" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": titulo },
+      h(
+        "div",
+        { class: "modal-cab" },
+        h("h2", null, titulo),
+        h("button", { class: "btn-icono", type: "button", "aria-label": "Cerrar", onclick: () => cerrar() }, "✕")
+      ),
+      h("div", { class: "modal-cuerpo" }, cuerpo),
+      acciones.length ? h("div", { class: "modal-acciones" }, acciones) : null
+    );
+    fondo.append(caja), capa.append(fondo), document.body.classList.add("con-modal");
+    let alCerrar = [], cerrado = !1, tecla = (e) => {
+      e.key === "Escape" && capa.lastElementChild === fondo && cerrar();
+    };
+    document.addEventListener("keydown", tecla), fondo.addEventListener("click", (e) => {
+      e.target === fondo && cerrar();
+    });
+    function cerrar() {
+      cerrado || (cerrado = !0, fondo.remove(), document.removeEventListener("keydown", tecla), capa.children.length || document.body.classList.remove("con-modal"), alCerrar.forEach((f) => f()));
+    }
+    return foco && setTimeout(() => caja.querySelector("input:not([type=checkbox]),select,textarea")?.focus(), 50), { cerrar, alCerrar: (f) => alCerrar.push(f), caja };
+  }
+  function confirmar(mensaje, { si = "Sí, borrar", no = "Cancelar" } = {}) {
+    return new Promise((resolver) => {
+      let r = !1, m = abrirModal({
+        titulo: "¿Estás seguro?",
+        cuerpo: h("p", { class: "texto-grande" }, mensaje),
+        acciones: [
+          h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, no),
+          h("button", { class: "btn peligro", type: "button", onclick: () => {
+            r = !0, m.cerrar();
+          } }, si)
+        ]
+      });
+      m.alCerrar(() => resolver(r));
+    });
+  }
+  var temporizador;
+  function aviso(texto, tipo = "ok") {
+    let t = document.getElementById("toast");
+    t.textContent = texto, t.className = `visible ${tipo}`, clearTimeout(temporizador), temporizador = setTimeout(() => {
+      t.className = "";
+    }, 3e3);
+  }
+  function campo(etiqueta, control, ayuda) {
+    return h(
+      "label",
+      { class: "campo" },
+      h("span", { class: "campo-etiqueta" }, etiqueta),
+      control,
+      ayuda ? h("small", { class: "ayuda" }, ayuda) : null
+    );
+  }
+  function reemplazar(cont, ...hijos) {
+    cont.replaceChildren(...hijos.flat(1 / 0).filter((x) => x != null && x !== !1));
+  }
+  var enMarco = (() => {
+    try {
+      return window.self !== window.top;
+    } catch {
+      return !0;
+    }
+  })();
+
+  // diagrama-adicionales/js/core/planillas.js
+  var claveCelda = (fecha, puestoId) => `${fecha}|${puestoId}`, esFinde = (iso) => [0, 6].includes(diaSemana(iso));
+  function fechasDelMes(config, anio, mes) {
+    return fechasAdicional(anio, mes, { referencia: config.referencia, intervalo: Number(config.intervalo) || 3 });
+  }
+  function feriadoQueCierra(fecha, objetivoId, feriados = []) {
+    return feriados.find((f) => f.fecha === fecha && (f.cierran || []).includes(objetivoId)) || null;
+  }
+  function armarMes(config, anio, mes, { incluirFinde = !0, objetivos = null } = {}) {
+    return fechasDelMes(config, anio, mes).filter((f) => incluirFinde || !esFinde(f)).map((fecha) => {
+      let ds = diaSemana(fecha), puestos = [];
+      for (let o of config.objetivos) {
+        if (objetivos && !objetivos.includes(o.id) || !o.dias.includes(ds)) continue;
+        let fer = feriadoQueCierra(fecha, o.id, config.feriados);
+        for (let p of o.puestos)
+          puestos.push({
+            objetivo: o,
+            puesto: p,
+            etiqueta: nombrePuesto(o, p),
+            clave: claveCelda(fecha, p.id),
+            cerrado: !!fer,
+            motivo: fer ? fer.motivo || "Feriado" : ""
+          });
+      }
+      return { fecha, dia: DIAS_LARGO[ds], finde: esFinde(fecha), puestos };
+    });
+  }
+  function estaCubierto(datosMes2, clave) {
+    let t = datosMes2?.asig?.[clave];
+    return !!(t && t.length && t.every((x) => x.efectivoId));
+  }
+  function resumen(dias, datosMes2) {
+    let total = 0, cubiertos = 0;
+    for (let d of dias)
+      for (let p of d.puestos)
+        p.cerrado || (total++, estaCubierto(datosMes2, p.clave) && cubiertos++);
+    return { total, cubiertos, pendientes: total - cubiertos };
+  }
+
+  // diagrama-adicionales/js/vistas/inicio.js
+  function vistaInicio(cont) {
+    let hoy2 = hoyISO(), a = Number(hoy2.slice(0, 4)), m = Number(hoy2.slice(5, 7)), proximo = null;
+    for (let i = 0; i < 3 && !proximo; i++) {
+      let [aa, mm] = mesSiguiente(a, m, i), d = armarMes(estado.config, aa, mm).find((x) => x.fecha >= hoy2);
+      d && (proximo = { ...d, km: claveMes(aa, mm), anio: aa, mes: mm });
+    }
+    let tarjetaMes = (aa, mm) => {
+      let r = resumen(armarMes(estado.config, aa, mm), datosMes(claveMes(aa, mm)));
+      return h(
+        "button",
+        {
+          class: "tarjeta tarjeta-mes",
+          type: "button",
+          onclick: () => {
+            nav.mes = [aa, mm], nav.irA("planilla");
+          }
+        },
+        h("strong", null, nombreMes(aa, mm)),
+        h("div", { class: "progreso" }, h("div", { class: "progreso-barra", style: `width:${r.total ? Math.round(r.cubiertos / r.total * 100) : 0}%` })),
+        h("span", null, `${r.cubiertos} de ${r.total} cubiertos${r.pendientes ? ` · ${r.pendientes} pendientes` : ""}`)
+      );
+    }, bloqueProximo = null;
+    if (proximo) {
+      let dm = datosMes(proximo.km), ef = (id) => estado.efectivos.find((e) => e.id === id);
+      bloqueProximo = h(
+        "section",
+        { class: "tarjeta" },
+        h("p", { class: "sobretitulo" }, proximo.fecha === hoy2 ? "Adicional de hoy" : "Próximo adicional"),
+        h("h2", null, `${proximo.dia[0].toUpperCase()}${proximo.dia.slice(1)} ${fmtDMA(proximo.fecha)}`),
+        h("ul", { class: "lista-simple" }, proximo.puestos.map((p) => {
+          let t = dm.asig[p.clave] || [], texto;
+          return p.cerrado ? texto = `Sin servicio (${p.motivo})` : t.length ? texto = t.map((x) => x.efectivoId ? nombreConJerarquia(ef(x.efectivoId)) : "Falta").join(" / ") : texto = "Pendiente", h(
+            "li",
+            { class: !p.cerrado && (!t.length || t.some((x) => !x.efectivoId)) ? "pendiente" : null },
+            h("span", null, p.etiqueta),
+            h("strong", null, texto)
+          );
+        })),
+        h("button", { class: "btn primario ancho", type: "button", onclick: () => {
+          nav.mes = [proximo.anio, proximo.mes], nav.irA("planilla");
+        } }, "Abrir planilla")
+      );
+    }
+    let [a2, m2] = mesSiguiente(a, m, 1);
+    reemplazar(
+      cont,
+      h("h2", { class: "titulo-vista" }, "Inicio"),
+      bloqueProximo,
+      h("div", { class: "grilla-2" }, tarjetaMes(a, m), tarjetaMes(a2, m2)),
+      estado.efectivos.length ? null : h(
+        "section",
+        { class: "tarjeta aviso-tarjeta" },
+        h("p", null, "Todavía no cargaste efectivos. Cargalos una sola vez y quedan para todos los meses."),
+        h("button", { class: "btn primario ancho", type: "button", onclick: () => nav.irA("efectivos") }, "Cargar efectivos")
+      )
+    );
+  }
+
+  // diagrama-adicionales/js/vistas/selector.js
+  function listaEfectivos({ seleccionado, ocupados = /* @__PURE__ */ new Map(), onElegir, onSinEfectivos }) {
+    let buscar = h("input", { type: "search", class: "entrada", placeholder: "Buscar por apellido…", autocomplete: "off", "aria-label": "Buscar por apellido" }), lista = h("div", { class: "lista" }), pintar = () => {
+      let q = normalizar(buscar.value), items = estado.efectivos.filter((e) => (e.activo !== !1 || e.id === seleccionado) && normalizar(e.apellido).includes(q)).sort(porApellido);
+      if (!items.length) {
+        reemplazar(
+          lista,
+          h("p", { class: "vacio-lista" }, estado.efectivos.length ? "No hay efectivos activos con ese apellido." : "Todavía no cargaste efectivos."),
+          onSinEfectivos ? h("button", { class: "btn", type: "button", onclick: onSinEfectivos }, "Ir a Efectivos") : null
+        );
+        return;
+      }
+      reemplazar(lista, ...items.map((e) => {
+        let otros = ocupados.get(e.id);
+        return h(
+          "button",
+          {
+            type: "button",
+            class: `item${e.id === seleccionado ? " elegido" : ""}`,
+            onclick: () => onElegir(e.id)
+          },
+          h("strong", null, nombreConJerarquia(e)),
+          h("small", null, e.dependencia || "Sin dependencia"),
+          otros?.length ? h("span", { class: "etiqueta-aviso" }, `Ese día ya tiene: ${otros.join(", ")}`) : null
+        );
+      }));
+    };
+    return buscar.addEventListener("input", pintar), pintar(), h("div", { class: "selector" }, buscar, lista);
+  }
+
+  // diagrama-adicionales/js/vistas/impresion.js
+  function armarHojaImpresion(anio, mes, { incluirFinde = !0, objetivos = null } = {}) {
+    let dm = datosMes(claveMes(anio, mes)), dias = armarMes(estado.config, anio, mes, { incluirFinde, objetivos }), efectivo = (id) => estado.efectivos.find((e) => e.id === id), cuerpos = dias.map((d) => {
+      let filas = [];
+      for (let p of d.puestos) {
+        let obs = dm.obs[p.clave] || "";
+        if (p.cerrado) {
+          filas.push({ puesto: p.etiqueta, ef: null, nombre: "SIN SERVICIO", obs: [p.motivo, obs].filter(Boolean).join(" · "), cerrado: !0 });
+          continue;
+        }
+        let tramos = dm.asig[p.clave] || [];
+        if (!tramos.length) {
+          filas.push({ puesto: p.etiqueta, ef: null, nombre: "", obs });
+          continue;
+        }
+        tramos.forEach((t, i) => filas.push({
+          puesto: tramos.length > 1 ? `${p.etiqueta} (${t.desde} a ${t.hasta})` : p.etiqueta,
+          ef: t.efectivoId ? efectivo(t.efectivoId) : null,
+          nombre: t.efectivoId ? nombreEfectivo(efectivo(t.efectivoId)) : "",
+          obs: i === 0 ? obs : ""
+        }));
+      }
+      return filas.length ? h("tbody", { class: "grupo-dia" }, filas.map((f, i) => h(
+        "tr",
+        { class: f.cerrado ? "fila-cerrada" : null },
+        i === 0 ? h("td", { rowspan: String(filas.length), class: "col-fecha" }, fmtDMA(d.fecha)) : null,
+        i === 0 ? h("td", { rowspan: String(filas.length), class: "col-dia" }, d.dia) : null,
+        h("td", null, f.puesto),
+        h("td", { class: "col-efectivo" }, f.nombre),
+        h("td", null, f.ef?.jerarquia || ""),
+        h("td", null, f.ef?.dependencia || ""),
+        h("td", null, f.obs)
+      ))) : null;
+    }).filter(Boolean), filtro = [
+      incluirFinde ? "Todas las fechas (incluye sábados y domingos)" : "Solo días hábiles (lunes a viernes)",
+      objetivos ? estado.config.objetivos.filter((o) => objetivos.includes(o.id)).map((o) => o.nombre).join(", ") : null
+    ].filter(Boolean).join(" · ");
+    return h(
+      "div",
+      { class: "hoja" },
+      h(
+        "header",
+        { class: "hoja-cab" },
+        h("h1", null, `Planilla de adicionales — ${nombreMes(anio, mes)}`),
+        estado.config.dependencia ? h("p", { class: "hoja-dep" }, estado.config.dependencia) : null,
+        h("p", { class: "hoja-filtro" }, filtro)
+      ),
+      h(
+        "table",
+        { class: "tabla-impresion" },
+        h(
+          "colgroup",
+          null,
+          h("col", { style: "width:10%" }),
+          h("col", { style: "width:10%" }),
+          h("col", { style: "width:20%" }),
+          h("col", { style: "width:19%" }),
+          h("col", { style: "width:10%" }),
+          h("col", { style: "width:15%" }),
+          h("col", { style: "width:16%" })
+        ),
+        h("thead", null, h(
+          "tr",
+          null,
+          ["Fecha", "Día", "Puesto", "Efectivo asignado", "Jerarquía", "Dependencia", "Observaciones"].map((t) => h("th", null, t))
+        )),
+        cuerpos.length ? cuerpos : h("tbody", null, h("tr", null, h("td", { colspan: "7" }, "Sin fechas para este filtro.")))
+      ),
+      h("footer", { class: "hoja-pie" }, `Generado el ${fmtDMA(hoyISO())}`)
+    );
+  }
+  function abrirImpresion(anio, mes) {
+    let incluirFinde = !0, elegidos = new Set(estado.config.objetivos.map((o) => o.id)), opcion = (valor, texto, detalle) => h(
+      "label",
+      { class: "opcion" },
+      h("input", { type: "radio", name: "alcance", value: valor, checked: valor === "todas", onchange: () => {
+        incluirFinde = valor === "todas";
+      } }),
+      h("span", null, h("strong", null, texto), h("small", null, detalle))
+    ), m = abrirModal({
+      titulo: `PDF · ${nombreMes(anio, mes)}`,
+      foco: !1,
+      cuerpo: [
+        h(
+          "fieldset",
+          null,
+          h("legend", null, "Fechas"),
+          opcion("todas", "Mes completo", "Todas las fechas, incluidos sábados y domingos"),
+          opcion("habiles", "Solo días hábiles", "De lunes a viernes")
+        ),
+        h(
+          "fieldset",
+          null,
+          h("legend", null, "Objetivos"),
+          estado.config.objetivos.map((o) => h(
+            "label",
+            { class: "opcion" },
+            h("input", { type: "checkbox", checked: !0, onchange: (e) => {
+              e.target.checked ? elegidos.add(o.id) : elegidos.delete(o.id);
+            } }),
+            h("span", null, o.nombre)
+          ))
+        ),
+        h("p", { class: "ayuda" }, 'Se abre la ventana de impresión. Para el PDF elegí "Guardar como PDF" como impresora. Tamaño A4.')
+      ],
+      acciones: [
+        h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cancelar"),
+        h("button", {
+          class: "btn primario",
+          type: "button",
+          onclick: () => {
+            let todos2 = elegidos.size === estado.config.objetivos.length, destino = document.getElementById("impresion");
+            reemplazar(destino, armarHojaImpresion(anio, mes, { incluirFinde, objetivos: todos2 ? null : [...elegidos] })), m.cerrar();
+            let tituloOriginal = document.title;
+            document.title = `Adicionales ${nombreMes(anio, mes)}${incluirFinde ? "" : " - dias habiles"}`, setTimeout(() => {
+              window.print(), document.title = tituloOriginal;
+            }, 100);
+          }
+        }, "Generar PDF")
+      ]
+    });
+  }
+
+  // diagrama-adicionales/js/vistas/planilla.js
+  var esHora = (s) => /^\d{2}:\d{2}$/.test(s || "");
+  function vistaPlanilla(cont) {
+    function render() {
+      let [anio, mes] = nav.mes, km = claveMes(anio, mes), dm = datosMes(km), incluirFinde = estado.config.mostrarFinde !== !1, dias = armarMes(estado.config, anio, mes, { incluirFinde }), r = resumen(dias, dm), efectivo = (id) => estado.efectivos.find((e) => e.id === id);
+      function ocupadosDelDia(dia, claveActual) {
+        let mapa = /* @__PURE__ */ new Map();
+        for (let p of dia.puestos)
+          if (p.clave !== claveActual)
+            for (let t of dm.asig[p.clave] || [])
+              t.efectivoId && (mapa.has(t.efectivoId) || mapa.set(t.efectivoId, []), mapa.get(t.efectivoId).push(p.etiqueta));
+        return mapa;
+      }
+      async function guardarYRepintar(texto) {
+        await guardarMes(km), render(), texto && aviso(texto);
+      }
+      function irAMes(delta) {
+        nav.mes = mesSiguiente(anio, mes, delta), render(), window.scrollTo(0, 0);
+      }
+      function elegirMes() {
+        let entrada = h("input", { type: "month", class: "entrada", value: km }), m = abrirModal({
+          titulo: "Ir a un mes",
+          cuerpo: campo("Mes y año", entrada),
+          acciones: [
+            h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cancelar"),
+            h("button", {
+              class: "btn primario",
+              type: "button",
+              onclick: () => {
+                /^\d{4}-\d{2}$/.test(entrada.value) && (nav.mes = [Number(entrada.value.slice(0, 4)), Number(entrada.value.slice(5, 7))], m.cerrar(), render());
+              }
+            }, "Ir")
+          ]
+        });
+      }
+      function abrirPuesto(dia, p) {
+        let tramos = dm.asig[p.clave] || [];
+        if (tramos.length > 1) {
+          abrirTramos(dia, p);
+          return;
+        }
+        let obs = h("input", { class: "entrada", value: dm.obs[p.clave] || "", placeholder: "Opcional", autocomplete: "off" }), guardarObs = () => {
+          let v = obs.value.trim();
+          return v === (dm.obs[p.clave] || "") ? !1 : (v ? dm.obs[p.clave] = v : delete dm.obs[p.clave], !0);
+        }, m = abrirModal({
+          titulo: `${fmtDM(dia.fecha)} ${dia.dia} · ${p.etiqueta}`,
+          foco: !1,
+          cuerpo: [
+            listaEfectivos({
+              seleccionado: tramos[0]?.efectivoId,
+              ocupados: ocupadosDelDia(dia, p.clave),
+              onElegir: async (id) => {
+                dm.asig[p.clave] = [{ efectivoId: id }], guardarObs(), m.cerrar(), await guardarYRepintar("Guardado");
+              },
+              onSinEfectivos: () => {
+                m.cerrar(), nav.irA("efectivos");
+              }
+            }),
+            campo("Observaciones", obs)
+          ],
+          acciones: [
+            h("button", { class: "btn", type: "button", onclick: () => {
+              m.cerrar(), abrirTramos(dia, p);
+            } }, "Dividir turno"),
+            tramos.length ? h("button", {
+              class: "btn",
+              type: "button",
+              onclick: async () => {
+                delete dm.asig[p.clave], guardarObs(), m.cerrar(), await guardarYRepintar("Quedó sin asignar");
+              }
+            }, "Dejar sin asignar") : null
+          ].filter(Boolean)
+        });
+        m.alCerrar(() => {
+          guardarObs() && guardarYRepintar("Observación guardada");
+        });
+      }
+      function abrirTramos(dia, p) {
+        let previos = dm.asig[p.clave] || [], tramos = previos.length > 1 ? structuredClone(previos) : [
+          { efectivoId: previos[0]?.efectivoId || "", desde: p.puesto.ingreso || "", hasta: "" },
+          { efectivoId: "", desde: "", hasta: esHora(p.puesto.salida) ? p.puesto.salida : "" }
+        ], contTramos = h("div", { class: "tramos" }), pintar = () => {
+          reemplazar(contTramos, ...tramos.map((t, i) => h(
+            "div",
+            { class: "tramo" },
+            h(
+              "div",
+              { class: "tramo-cab" },
+              h("strong", null, `Tramo ${i + 1}`),
+              tramos.length > 2 ? h("button", {
+                class: "btn-icono",
+                type: "button",
+                "aria-label": `Quitar tramo ${i + 1}`,
+                onclick: async () => {
+                  await confirmar(`Se quita el tramo ${i + 1}.`, { si: "Sí, quitar" }) && (tramos.splice(i, 1), pintar());
+                }
+              }, "✕") : null
+            ),
+            h(
+              "div",
+              { class: "fila-campos" },
+              campo("Desde", h("input", { class: "entrada", type: "time", value: t.desde, oninput: (e) => {
+                t.desde = e.target.value;
+              } })),
+              campo("Hasta", h("input", { class: "entrada", type: "time", value: t.hasta, oninput: (e) => {
+                t.hasta = e.target.value;
+              } }))
+            ),
+            h("button", {
+              class: `celda${t.efectivoId ? "" : " vacia"}`,
+              type: "button",
+              onclick: () => {
+                let sub = abrirModal({
+                  titulo: `Tramo ${i + 1} · ${p.etiqueta}`,
+                  foco: !1,
+                  cuerpo: listaEfectivos({
+                    seleccionado: t.efectivoId,
+                    ocupados: ocupadosDelDia(dia, p.clave),
+                    onElegir: (id) => {
+                      t.efectivoId = id, sub.cerrar(), pintar();
+                    }
+                  })
+                });
+              }
+            }, t.efectivoId ? nombreEfectivo(efectivo(t.efectivoId)) : "Elegir efectivo")
+          )));
+        }, m = abrirModal({
+          titulo: `Dividir turno · ${fmtDM(dia.fecha)} ${p.etiqueta}`,
+          completo: !0,
+          foco: !1,
+          cuerpo: [
+            h("p", { class: "ayuda" }, "Cargá el horario de cada tramo y quién lo cubre."),
+            contTramos,
+            h("button", {
+              class: "btn",
+              type: "button",
+              onclick: () => {
+                if (tramos.length >= 3) {
+                  aviso("Máximo 3 tramos", "error");
+                  return;
+                }
+                tramos.push({ efectivoId: "", desde: tramos.at(-1)?.hasta || "", hasta: "" }), pintar();
+              }
+            }, "+ Agregar tramo")
+          ],
+          acciones: [
+            previos.length > 1 ? h("button", {
+              class: "btn peligro-borde",
+              type: "button",
+              onclick: async () => {
+                await confirmar("Se borran los tramos y el turno queda entero, sin asignar.") && (delete dm.asig[p.clave], m.cerrar(), await guardarYRepintar("Turno entero"));
+              }
+            }, "Volver a turno entero") : null,
+            h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cancelar"),
+            h("button", {
+              class: "btn primario",
+              type: "button",
+              onclick: async () => {
+                if (tramos.some((t) => !t.desde || !t.hasta)) {
+                  aviso("Completá el horario de cada tramo", "error");
+                  return;
+                }
+                dm.asig[p.clave] = tramos, m.cerrar(), await guardarYRepintar("Turno dividido guardado");
+              }
+            }, "Guardar")
+          ].filter(Boolean)
+        });
+        pintar();
+      }
+      function filaPuesto(dia, p) {
+        let etiqueta = h(
+          "div",
+          { class: "puesto-nombre" },
+          h("span", null, p.etiqueta),
+          h("small", null, `${p.puesto.ingreso} hs`)
+        );
+        if (p.cerrado)
+          return h("div", { class: "puesto cerrado" }, etiqueta, h("div", { class: "celda cerrada" }, `Sin servicio (${p.motivo})`));
+        let tramos = dm.asig[p.clave] || [], cubierto = estaCubierto(dm, p.clave), contenido = tramos.length ? tramos.map((t) => h(
+          "span",
+          { class: "nombre" },
+          tramos.length > 1 ? h("small", null, `${t.desde} a ${t.hasta} `) : null,
+          t.efectivoId ? nombreEfectivo(efectivo(t.efectivoId)) : "Falta asignar"
+        )) : "Asignar";
+        return h(
+          "div",
+          { class: "puesto" },
+          etiqueta,
+          h(
+            "button",
+            { class: `celda${cubierto ? "" : " vacia"}`, type: "button", onclick: () => abrirPuesto(dia, p) },
+            contenido,
+            dm.obs[p.clave] ? h("small", { class: "obs" }, dm.obs[p.clave]) : null
+          )
+        );
+      }
+      function tarjetaDia(dia) {
+        let abiertos = dia.puestos.filter((p) => !p.cerrado), faltan = abiertos.filter((p) => !estaCubierto(dm, p.clave)).length;
+        return h(
+          "section",
+          { class: `dia${dia.finde ? " finde" : ""}` },
+          h(
+            "header",
+            { class: "dia-cab" },
+            h("h3", null, fmtDM(dia.fecha), h("span", null, dia.dia)),
+            abiertos.length ? h("span", { class: `chip${faltan ? " falta" : " ok"}` }, faltan ? `Faltan ${faltan}` : "Completo") : h("span", { class: "chip" }, "Sin servicio")
+          ),
+          dia.puestos.map((p) => filaPuesto(dia, p))
+        );
+      }
+      let interruptorFinde = h(
+        "label",
+        { class: "interruptor" },
+        h("input", {
+          type: "checkbox",
+          checked: incluirFinde,
+          onchange: (e) => {
+            estado.config.mostrarFinde = e.target.checked, render(), guardar("config");
+          }
+        }),
+        h("span", null, "Mostrar sábados y domingos")
+      );
+      reemplazar(
+        cont,
+        h(
+          "div",
+          { class: "barra-mes" },
+          h("button", { class: "btn-icono grande", type: "button", "aria-label": "Mes anterior", onclick: () => irAMes(-1) }, "‹"),
+          h("button", { class: "titulo-mes", type: "button", onclick: elegirMes, "aria-label": "Elegir mes" }, nombreMes(anio, mes)),
+          h("button", { class: "btn-icono grande", type: "button", "aria-label": "Mes siguiente", onclick: () => irAMes(1) }, "›")
+        ),
+        h(
+          "div",
+          { class: "resumen" },
+          h(
+            "div",
+            { class: "progreso", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(r.total), "aria-valuenow": String(r.cubiertos) },
+            h("div", { class: "progreso-barra", style: `width:${r.total ? Math.round(r.cubiertos / r.total * 100) : 0}%` })
+          ),
+          h(
+            "p",
+            null,
+            h("strong", null, `${r.cubiertos} de ${r.total} cubiertos`),
+            r.pendientes ? h("span", { class: "texto-falta" }, ` · ${r.pendientes} pendientes`) : h("span", { class: "texto-ok" }, " · Todo cubierto")
+          )
+        ),
+        h(
+          "div",
+          { class: "barra-acciones" },
+          interruptorFinde,
+          h("button", {
+            class: "btn primario",
+            type: "button",
+            onclick: () => {
+              if (!enMarco) {
+                abrirImpresion(anio, mes);
+                return;
+              }
+              let m = abrirModal({
+                titulo: "PDF / Imprimir",
+                cuerpo: h("p", { class: "texto-grande" }, "En esta vista de prueba el teléfono no deja imprimir ni guardar PDF. Funciona en la app instalada desde GitHub Pages (ver LEEME)."),
+                acciones: [h("button", { class: "btn primario", type: "button", onclick: () => m.cerrar() }, "Entendido")]
+              });
+            }
+          }, "PDF / Imprimir")
+        ),
+        ...dias.length ? dias.map(tarjetaDia) : [h("p", { class: "vacio-lista" }, "No hay fechas de adicional para mostrar en este mes.")]
+      );
+    }
+    render();
+  }
+
+  // diagrama-adicionales/js/vistas/efectivos.js
+  var busqueda = "", verInactivos = !1;
+  function vistaEfectivos(cont) {
+    function render() {
+      let activos = estado.efectivos.filter((e) => e.activo !== !1).length, inactivos = estado.efectivos.length - activos, contLista = h("div", { class: "lista" }), pintarLista = () => {
+        let q = normalizar(busqueda), items = estado.efectivos.filter((e) => verInactivos ? e.activo === !1 : e.activo !== !1).filter((e) => normalizar(e.apellido).includes(q)).sort(porApellido);
+        reemplazar(contLista, ...items.length ? items.map((e) => h(
+          "button",
+          { type: "button", class: `item${e.activo === !1 ? " inactivo" : ""}`, onclick: () => editar(e) },
+          h("strong", null, nombreConJerarquia(e)),
+          h("small", null, [e.dependencia || "Sin dependencia", e.ejemplo ? "EJEMPLO" : null, e.activo === !1 ? "INACTIVO" : null].filter(Boolean).join(" · "))
+        )) : [h("p", { class: "vacio-lista" }, busqueda ? "Nadie con ese apellido." : verInactivos ? "No hay efectivos desactivados." : "Todavía no hay efectivos cargados.")]);
+      };
+      reemplazar(
+        cont,
+        h(
+          "div",
+          { class: "cabecera-vista" },
+          h("h2", null, "Efectivos"),
+          h("button", { class: "btn primario", type: "button", onclick: () => editar(null) }, "+ Nuevo")
+        ),
+        h("input", {
+          type: "search",
+          class: "entrada",
+          placeholder: "Buscar por apellido…",
+          value: busqueda,
+          autocomplete: "off",
+          "aria-label": "Buscar por apellido",
+          oninput: (ev) => {
+            busqueda = ev.target.value, pintarLista();
+          }
+        }),
+        h(
+          "div",
+          { class: "pestanas" },
+          h("button", { type: "button", class: `pestana${verInactivos ? "" : " activa"}`, onclick: () => {
+            verInactivos = !1, render();
+          } }, `Activos (${activos})`),
+          h("button", { type: "button", class: `pestana${verInactivos ? " activa" : ""}`, onclick: () => {
+            verInactivos = !0, render();
+          } }, `Desactivados (${inactivos})`)
+        ),
+        contLista,
+        estado.efectivos.length ? null : h("button", { class: "btn", type: "button", onclick: cargarEjemplos }, "Cargar efectivos de ejemplo (ficticios)"),
+        estado.efectivos.some((e) => e.ejemplo) ? h("button", { class: "btn peligro-borde", type: "button", onclick: borrarEjemplos }, "Borrar los efectivos de ejemplo") : null
+      ), pintarLista();
+    }
+    async function cargarEjemplos() {
+      estado.efectivos.push(...efectivosEjemplo()), await guardar("efectivos"), aviso("Se cargaron 8 efectivos ficticios"), render();
+    }
+    async function borrarEjemplos() {
+      await confirmar('Se borran los efectivos marcados como EJEMPLO. Donde estaban asignados queda "(efectivo borrado)".') && (estado.efectivos = estado.efectivos.filter((e) => !e.ejemplo), await guardar("efectivos"), aviso("Ejemplos borrados"), render());
+    }
+    function editar(original) {
+      let e = original ? { ...original } : { id: uid(), jerarquia: "", apellido: "", nombre: "", dependencia: "", activo: !0 }, dependencias = [...new Set(estado.efectivos.map((x) => x.dependencia).filter(Boolean))].sort(), controles = {}, inp = (k, extra = {}) => (controles[k] = h("input", { class: "entrada", value: e[k] || "", autocomplete: "off", ...extra }), controles[k]), cuerpo = h(
+        "form",
+        { class: "formulario", onsubmit: (ev) => {
+          ev.preventDefault(), guardarFicha();
+        } },
+        h("datalist", { id: "lista-jerarquias" }, JERARQUIAS.map((j) => h("option", { value: j }))),
+        h("datalist", { id: "lista-dependencias" }, dependencias.map((d) => h("option", { value: d }))),
+        campo("Apellido *", inp("apellido", { autocapitalize: "words" })),
+        campo("Nombre", inp("nombre", { autocapitalize: "words" })),
+        campo("Jerarquía *", inp("jerarquia", { list: "lista-jerarquias", placeholder: "Ej.: Sgto." }), "Elegí de la lista o escribí otra."),
+        campo("Dependencia", inp("dependencia", { list: "lista-dependencias", autocapitalize: "words" }), "Donde presta servicio."),
+        h("button", { type: "submit", hidden: !0 })
+      );
+      async function guardarFicha() {
+        for (let [k, el] of Object.entries(controles)) e[k] = el.value.trim();
+        if (!e.apellido || !e.jerarquia) {
+          aviso("Faltan el apellido o la jerarquía", "error");
+          return;
+        }
+        let repetido = estado.efectivos.find((x) => x.id !== e.id && normalizar(x.apellido) === normalizar(e.apellido) && normalizar(x.nombre) === normalizar(e.nombre));
+        if (repetido && !original) {
+          aviso(`Ya existe ${nombreConJerarquia(repetido)} en la agenda`, "error");
+          return;
+        }
+        let i = estado.efectivos.findIndex((x) => x.id === e.id);
+        i >= 0 ? estado.efectivos[i] = e : estado.efectivos.push(e), await guardar("efectivos"), m.cerrar(), aviso("Efectivo guardado"), render();
+      }
+      async function cambiarActivo() {
+        if (e.activo !== !1 && !await confirmar(`${nombreConJerarquia(original)} deja de aparecer para asignar. Las planillas anteriores no cambian.`, { si: "Sí, desactivar" }))
+          return;
+        e.activo = e.activo === !1;
+        let i = estado.efectivos.findIndex((x) => x.id === e.id);
+        estado.efectivos[i] = { ...estado.efectivos[i], activo: e.activo }, await guardar("efectivos"), m.cerrar(), aviso(e.activo ? "Efectivo activado" : "Efectivo desactivado"), render();
+      }
+      let m = abrirModal({
+        titulo: original ? "Editar efectivo" : "Nuevo efectivo",
+        cuerpo,
+        acciones: [
+          original ? h(
+            "button",
+            { class: `btn${original.activo === !1 ? "" : " peligro-borde"}`, type: "button", onclick: cambiarActivo },
+            original.activo === !1 ? "Activar" : "Desactivar"
+          ) : null,
+          h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cancelar"),
+          h("button", { class: "btn primario", type: "button", onclick: guardarFicha }, "Guardar")
+        ].filter(Boolean)
+      });
+    }
+    render();
+  }
+
+  // diagrama-adicionales/js/vistas/historial.js
+  var modo = "meses", efectivoSel = null, busqueda2 = "";
+  function etiquetaPuesto(puestoId) {
+    for (let o of estado.config.objetivos) {
+      let p = o.puestos.find((x) => x.id === puestoId);
+      if (p) return nombrePuesto(o, p);
+    }
+    return "(puesto eliminado)";
+  }
+  function vistaHistorial(cont) {
+    function render() {
+      let pestanas = h(
+        "div",
+        { class: "pestanas" },
+        h("button", { type: "button", class: `pestana${modo === "meses" ? " activa" : ""}`, onclick: () => {
+          modo = "meses", render();
+        } }, "Planillas"),
+        h("button", { type: "button", class: `pestana${modo === "efectivo" ? " activa" : ""}`, onclick: () => {
+          modo = "efectivo", render();
+        } }, "Por efectivo")
+      );
+      reemplazar(cont, h("h2", { class: "titulo-vista" }, "Historial"), pestanas, modo === "meses" ? meses() : porEfectivo());
+    }
+    function meses() {
+      let claves = Object.keys(estado.meses).filter((k) => Object.keys(estado.meses[k].asig || {}).length).sort().reverse();
+      return claves.length ? h("div", { class: "lista" }, claves.map((k) => {
+        let a = Number(k.slice(0, 4)), m = Number(k.slice(5, 7)), r = resumen(armarMes(estado.config, a, m), estado.meses[k]);
+        return h(
+          "button",
+          { type: "button", class: "item", onclick: () => {
+            nav.mes = [a, m], nav.irA("planilla");
+          } },
+          h("strong", null, nombreMes(a, m)),
+          h("small", null, `${r.cubiertos} de ${r.total} cubiertos${r.pendientes ? ` · ${r.pendientes} pendientes` : ""}`)
+        );
+      })) : h("p", { class: "vacio-lista" }, "Todavía no hay planillas con asignaciones.");
+    }
+    function porEfectivo() {
+      let lista = h("div", { class: "lista" }), pintar = () => {
+        let q = normalizar(busqueda2);
+        reemplazar(lista, ...estado.efectivos.filter((e) => normalizar(e.apellido).includes(q)).sort(porApellido).map((e) => h(
+          "button",
+          { type: "button", class: `item${efectivoSel === e.id ? " elegido" : ""}`, onclick: () => {
+            efectivoSel = e.id, render();
+          } },
+          h("strong", null, nombreConJerarquia(e)),
+          h("small", null, e.dependencia || "")
+        )));
+      }, buscador = h("input", {
+        type: "search",
+        class: "entrada",
+        placeholder: "Buscar por apellido…",
+        value: busqueda2,
+        autocomplete: "off",
+        "aria-label": "Buscar por apellido",
+        oninput: (ev) => {
+          busqueda2 = ev.target.value, pintar();
+        }
+      });
+      pintar();
+      let detalle = null;
+      if (efectivoSel) {
+        let e = estado.efectivos.find((x) => x.id === efectivoSel), registros = [];
+        for (let [, dm] of Object.entries(estado.meses))
+          for (let [clave, tramos] of Object.entries(dm.asig || {})) {
+            let [fecha, puestoId] = clave.split("|");
+            for (let t of tramos)
+              t.efectivoId === efectivoSel && registros.push({ fecha, puesto: etiquetaPuesto(puestoId) + (tramos.length > 1 ? ` (${t.desde} a ${t.hasta})` : "") });
+          }
+        registros.sort((a, b) => b.fecha.localeCompare(a.fecha)), detalle = h(
+          "section",
+          { class: "tarjeta" },
+          h("h3", null, nombreConJerarquia(e)),
+          h("p", { class: "ayuda" }, `${registros.length} adicionales registrados`),
+          registros.length ? h("ul", { class: "lista-simple" }, registros.map((r) => h(
+            "li",
+            null,
+            h("span", null, `${fmtDMA(r.fecha)} ${DIAS_LARGO[diaSemana(r.fecha)]}`),
+            h("strong", null, r.puesto)
+          ))) : null
+        );
+      }
+      return h("div", null, detalle, buscador, lista);
+    }
+    render();
+  }
+
+  // diagrama-adicionales/js/vistas/configuracion.js
+  var ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0];
+  function vistaConfiguracion(cont) {
+    function render() {
+      reemplazar(
+        cont,
+        h("h2", { class: "titulo-vista" }, "Configuración"),
+        seccionRotacion(),
+        seccionObjetivos(),
+        seccionFeriados(),
+        seccionRespaldo(),
+        seccionApariencia()
+      );
+    }
+    function seccionRotacion() {
+      let c = estado.config, ref = h("input", { class: "entrada", type: "date", value: c.referencia }), int = h("input", { class: "entrada", type: "number", min: "1", max: "30", inputmode: "numeric", value: String(c.intervalo) }), dep = h("input", { class: "entrada", value: c.dependencia || "", placeholder: "Opcional", autocomplete: "off" }), hoy2 = hoyISO(), proximas = [];
+      for (let i = 0; i < 3 && proximas.length < 6; i++) {
+        let [a, m] = mesSiguiente(Number(hoy2.slice(0, 4)), Number(hoy2.slice(5, 7)), i);
+        proximas.push(...fechasAdicional(a, m, { referencia: c.referencia, intervalo: Number(c.intervalo) }).filter((f) => f >= hoy2));
+      }
+      return h(
+        "section",
+        { class: "tarjeta" },
+        h("h3", null, "Rotación de adicionales"),
+        campo("Fecha de referencia", ref, "Cualquier fecha en que hubo adicional. La secuencia sigue sola hacia adelante y hacia atrás."),
+        campo("Cada cuántos días", int),
+        campo("Nombre de la dependencia (encabezado del PDF)", dep),
+        h("p", { class: "ayuda" }, `Próximas fechas: ${proximas.slice(0, 6).map((f) => `${fmtDMA(f)} (${DIAS_CORTO[diaSemana(f)]})`).join(", ")}`),
+        h("button", {
+          class: "btn primario",
+          type: "button",
+          onclick: async () => {
+            let n = Number(int.value);
+            if (!ref.value || !(n >= 1)) {
+              aviso("Revisá la fecha y el intervalo", "error");
+              return;
+            }
+            (ref.value !== c.referencia || n !== Number(c.intervalo)) && !await confirmar("Cambiar la rotación mueve las fechas de todos los meses. Las asignaciones ya cargadas quedan guardadas pero pueden dejar de verse si su fecha ya no corresponde.", { si: "Sí, cambiar" }) || (c.referencia = ref.value, c.intervalo = n, c.dependencia = dep.value.trim(), await guardar("config"), aviso("Configuración guardada"), render());
+          }
+        }, "Guardar")
+      );
+    }
+    function seccionObjetivos() {
+      return h(
+        "section",
+        { class: "tarjeta" },
+        h("h3", null, "Objetivos y puestos"),
+        h("div", { class: "lista" }, estado.config.objetivos.map((o) => h(
+          "button",
+          { type: "button", class: "item", onclick: () => editarObjetivo(o) },
+          h("strong", null, o.nombre),
+          h("small", null, `${o.puestos.map((p) => [p.nombre, `${p.ingreso} hs`].filter(Boolean).join(" ")).join(" · ")} — ${diasTexto(o.dias)}`)
+        ))),
+        h("button", { class: "btn", type: "button", onclick: () => editarObjetivo(null) }, "+ Agregar objetivo")
+      );
+    }
+    function diasTexto(dias) {
+      return dias.length === 7 ? "todos los días" : dias.length === 5 && [1, 2, 3, 4, 5].every((d) => dias.includes(d)) ? "lunes a viernes" : ORDEN_DIAS.filter((d) => dias.includes(d)).map((d) => DIAS_CORTO[d]).join(", ");
+    }
+    function editarObjetivo(original) {
+      let o = original ? structuredClone(original) : { id: uid(), nombre: "", grupo: "otro", dias: [1, 2, 3, 4, 5], puestos: [{ id: uid(), nombre: "", ingreso: "", salida: "" }] }, contPuestos = h("div", { class: "tramos" }), pintarPuestos = () => {
+        reemplazar(contPuestos, ...o.puestos.map((p, i) => h(
+          "div",
+          { class: "tramo" },
+          h(
+            "div",
+            { class: "tramo-cab" },
+            h("strong", null, `Puesto ${i + 1}`),
+            o.puestos.length > 1 ? h("button", {
+              class: "btn-icono",
+              type: "button",
+              "aria-label": `Borrar puesto ${i + 1}`,
+              onclick: async () => {
+                await confirmar(`Se borra el puesto "${p.nombre || i + 1}". Las asignaciones guardadas de ese puesto dejan de verse.`) && (o.puestos.splice(i, 1), pintarPuestos());
+              }
+            }, "🗑") : null
+          ),
+          campo("Nombre del puesto", h("input", { class: "entrada", value: p.nombre, placeholder: "Ej.: Largo (puede quedar vacío)", oninput: (e) => {
+            p.nombre = e.target.value;
+          } })),
+          h(
+            "div",
+            { class: "fila-campos" },
+            campo("Ingreso", h("input", { class: "entrada", type: "time", value: p.ingreso, oninput: (e) => {
+              p.ingreso = e.target.value;
+            } })),
+            campo("Salida", h("input", { class: "entrada", value: p.salida, placeholder: 'Ej.: 13:00 o "Cierre del tesoro"', oninput: (e) => {
+              p.salida = e.target.value;
+            } }))
+          )
+        )));
+      };
+      pintarPuestos();
+      let cuerpo = h(
+        "div",
+        { class: "formulario" },
+        campo("Nombre del objetivo *", h("input", { class: "entrada", value: o.nombre, oninput: (e) => {
+          o.nombre = e.target.value;
+        } })),
+        campo("Tipo (para marcar feriados rápido)", h(
+          "select",
+          { class: "entrada", value: o.grupo, onchange: (e) => {
+            o.grupo = e.target.value;
+          } },
+          h("option", { value: "banco" }, "Banco"),
+          h("option", { value: "anses" }, "ANSES"),
+          h("option", { value: "otro" }, "Otro")
+        )),
+        h(
+          "fieldset",
+          null,
+          h("legend", null, "Días que abre"),
+          h("div", { class: "dias-semana" }, ORDEN_DIAS.map((d) => h(
+            "label",
+            { class: "chip-check" },
+            h("input", {
+              type: "checkbox",
+              checked: o.dias.includes(d),
+              onchange: (e) => {
+                o.dias = e.target.checked ? [.../* @__PURE__ */ new Set([...o.dias, d])] : o.dias.filter((x) => x !== d);
+              }
+            }),
+            h("span", null, DIAS_CORTO[d])
+          )))
+        ),
+        h(
+          "fieldset",
+          null,
+          h("legend", null, "Puestos"),
+          contPuestos,
+          h("button", { class: "btn", type: "button", onclick: () => {
+            o.puestos.push({ id: uid(), nombre: "", ingreso: "", salida: "" }), pintarPuestos();
+          } }, "+ Agregar puesto")
+        )
+      ), m = abrirModal({
+        titulo: original ? "Editar objetivo" : "Nuevo objetivo",
+        completo: !0,
+        foco: !1,
+        cuerpo,
+        acciones: [
+          original ? h("button", {
+            class: "btn peligro-borde",
+            type: "button",
+            onclick: async () => {
+              await confirmar(`Se borra "${original.nombre}" con todos sus puestos. Las planillas guardadas de ese objetivo dejan de verse.`) && (estado.config.objetivos = estado.config.objetivos.filter((x) => x.id !== original.id), await guardar("config"), m.cerrar(), aviso("Objetivo borrado"), render());
+            }
+          }, "Borrar") : null,
+          h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cancelar"),
+          h("button", {
+            class: "btn primario",
+            type: "button",
+            onclick: async () => {
+              if (o.nombre = o.nombre.trim(), !o.nombre) {
+                aviso("Falta el nombre del objetivo", "error");
+                return;
+              }
+              if (!o.dias.length) {
+                aviso("Elegí al menos un día", "error");
+                return;
+              }
+              if (o.puestos.some((p) => !p.ingreso)) {
+                aviso("Falta el horario de ingreso de algún puesto", "error");
+                return;
+              }
+              o.puestos.forEach((p) => {
+                p.nombre = p.nombre.trim(), p.salida = (p.salida || "").trim();
+              });
+              let i = estado.config.objetivos.findIndex((x) => x.id === o.id);
+              i >= 0 ? estado.config.objetivos[i] = o : estado.config.objetivos.push(o), await guardar("config"), m.cerrar(), aviso("Objetivo guardado"), render();
+            }
+          }, "Guardar")
+        ].filter(Boolean)
+      });
+    }
+    function seccionFeriados() {
+      let lista = [...estado.config.feriados].sort((a, b) => a.fecha.localeCompare(b.fecha)), nombres = (ids) => estado.config.objetivos.filter((o) => ids.includes(o.id)).map((o) => o.nombre).join(", ") || "ningún objetivo";
+      return h(
+        "section",
+        { class: "tarjeta" },
+        h("h3", null, "Feriados"),
+        h("p", { class: "ayuda" }, 'En esas fechas, los objetivos que cierran aparecen como "Sin servicio".'),
+        lista.length ? h("div", { class: "lista" }, lista.map((f) => h(
+          "button",
+          { type: "button", class: "item", onclick: () => editarFeriado(f) },
+          h("strong", null, `${fmtDMA(f.fecha)} (${DIAS_LARGO[diaSemana(f.fecha)]}) · ${f.motivo || "Feriado"}`),
+          h("small", null, `Cierra: ${nombres(f.cierran)}`)
+        ))) : h("p", { class: "vacio-lista" }, "No hay feriados cargados."),
+        h("button", { class: "btn", type: "button", onclick: () => editarFeriado(null) }, "+ Agregar feriado")
+      );
+    }
+    function editarFeriado(original) {
+      let f = original ? structuredClone(original) : { id: uid(), fecha: "", motivo: "", cierran: [] }, checks = h("div", { class: "lista-checks" }), pintarChecks = () => reemplazar(checks, ...estado.config.objetivos.map((o) => h(
+        "label",
+        { class: "opcion" },
+        h("input", {
+          type: "checkbox",
+          checked: f.cierran.includes(o.id),
+          onchange: (e) => {
+            f.cierran = e.target.checked ? [.../* @__PURE__ */ new Set([...f.cierran, o.id])] : f.cierran.filter((x) => x !== o.id);
+          }
+        }),
+        h("span", null, o.nombre)
+      )));
+      pintarChecks();
+      let marcar = (grupos) => {
+        f.cierran = estado.config.objetivos.filter((o) => grupos.includes(o.grupo)).map((o) => o.id), pintarChecks();
+      }, m = abrirModal({
+        titulo: original ? "Editar feriado" : "Nuevo feriado",
+        foco: !1,
+        cuerpo: h(
+          "div",
+          { class: "formulario" },
+          campo("Fecha *", h("input", { class: "entrada", type: "date", value: f.fecha, oninput: (e) => {
+            f.fecha = e.target.value;
+          } })),
+          campo("Motivo", h("input", { class: "entrada", value: f.motivo, placeholder: "Ej.: Día del Bancario", oninput: (e) => {
+            f.motivo = e.target.value;
+          } })),
+          h(
+            "fieldset",
+            null,
+            h("legend", null, "¿Qué objetivos cierran?"),
+            h(
+              "div",
+              { class: "fila-botones" },
+              h("button", { class: "btn chico", type: "button", onclick: () => marcar(["banco"]) }, "Solo bancos"),
+              h("button", { class: "btn chico", type: "button", onclick: () => marcar(["banco", "anses"]) }, "Bancos y ANSES")
+            ),
+            checks
+          )
+        ),
+        acciones: [
+          original ? h("button", {
+            class: "btn peligro-borde",
+            type: "button",
+            onclick: async () => {
+              await confirmar(`Se borra el feriado del ${fmtDMA(original.fecha)}.`) && (estado.config.feriados = estado.config.feriados.filter((x) => x.id !== original.id), await guardar("config"), m.cerrar(), aviso("Feriado borrado"), render());
+            }
+          }, "Borrar") : null,
+          h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cancelar"),
+          h("button", {
+            class: "btn primario",
+            type: "button",
+            onclick: async () => {
+              if (!f.fecha) {
+                aviso("Elegí la fecha", "error");
+                return;
+              }
+              f.motivo = f.motivo.trim();
+              let i = estado.config.feriados.findIndex((x) => x.id === f.id);
+              i >= 0 ? estado.config.feriados[i] = f : estado.config.feriados.push(f), await guardar("config"), m.cerrar(), aviso("Feriado guardado"), render();
+            }
+          }, "Guardar")
+        ].filter(Boolean)
+      });
+    }
+    function seccionRespaldo() {
+      async function recuperarDesdeTexto(texto) {
+        let obj;
+        try {
+          obj = validarRespaldo(JSON.parse(texto));
+        } catch (err) {
+          aviso(err instanceof SyntaxError ? "El respaldo no se puede leer." : err.message, "error");
+          return;
+        }
+        let meses = Object.keys(obj.meses).length;
+        await confirmar(`Se reemplazan TODOS los datos actuales por los del respaldo (${obj.efectivos.length} efectivos, ${meses} meses, creado el ${fmtDMA(obj.creado.slice(0, 10))}).`, { si: "Sí, recuperar" }) && (await restaurar(obj), aviso("Respaldo recuperado"), render());
+      }
+      let archivo = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: !0 });
+      archivo.addEventListener("change", async () => {
+        let file = archivo.files?.[0];
+        archivo.value = "", file && await recuperarDesdeTexto(await file.text());
+      });
+      let copiarTexto = async () => {
+        try {
+          await navigator.clipboard.writeText(JSON.stringify(armarRespaldo())), aviso("Copia copiada: pegala en un mail, WhatsApp o nota");
+        } catch {
+          aviso("No se pudo copiar", "error");
+        }
+      }, pegarTexto = () => {
+        let area = h("textarea", { class: "entrada", rows: "6", placeholder: "Pegá acá el texto de la copia" }), m = abrirModal({
+          titulo: "Pegar copia",
+          cuerpo: area,
+          acciones: [
+            h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cancelar"),
+            h("button", { class: "btn primario", type: "button", onclick: async () => {
+              let t = area.value.trim();
+              m.cerrar(), t && await recuperarDesdeTexto(t);
+            } }, "Recuperar")
+          ]
+        });
+      };
+      return h(
+        "section",
+        { class: "tarjeta" },
+        h("h3", null, "Copia de seguridad"),
+        h("p", { class: "ayuda" }, "Los datos se guardan solo en este teléfono. Hacé una copia cada tanto y guardala en otro lado (Drive, mail, compu). Si se borran los datos del navegador o cambiás de teléfono, la recuperás desde acá."),
+        h(
+          "div",
+          { class: "fila-botones" },
+          enMarco ? h("button", { class: "btn primario", type: "button", onclick: copiarTexto }, "Copiar copia") : null,
+          enMarco ? null : h("button", {
+            class: "btn primario",
+            type: "button",
+            onclick: () => {
+              let blob = new Blob([JSON.stringify(armarRespaldo(), null, 1)], { type: "application/json" }), url = URL.createObjectURL(blob), a = h("a", { href: url, download: nombreArchivoRespaldo() });
+              document.body.append(a), a.click(), a.remove(), setTimeout(() => URL.revokeObjectURL(url), 2e3), aviso("Copia descargada");
+            }
+          }, "Exportar copia"),
+          h("button", { class: "btn", type: "button", onclick: () => archivo.click() }, "Importar archivo"),
+          h("button", { class: "btn", type: "button", onclick: pegarTexto }, "Pegar copia")
+        ),
+        enMarco ? null : h("button", { class: "btn chico", type: "button", onclick: copiarTexto }, "Copiar copia como texto"),
+        archivo
+      );
+    }
+    function seccionApariencia() {
+      let actual2 = document.documentElement.dataset.tema || "noche", opcion = (valor, texto) => h("button", {
+        type: "button",
+        class: `pestana${actual2 === valor ? " activa" : ""}`,
+        onclick: () => {
+          document.documentElement.dataset.tema = valor;
+          try {
+            localStorage.setItem("tema", valor);
+          } catch {
+          }
+          render();
+        }
+      }, texto);
+      return h(
+        "section",
+        { class: "tarjeta" },
+        h("h3", null, "Apariencia"),
+        h("div", { class: "pestanas" }, opcion("noche", "Modo noche"), opcion("dia", "Modo día"))
+      );
+    }
+    render();
+  }
+
+  // diagrama-adicionales/js/app.js
+  try {
+    let t = localStorage.getItem("tema");
+    t && (document.documentElement.dataset.tema = t);
+  } catch {
+  }
+  var PANTALLAS = [
+    { id: "inicio", texto: "Inicio", icono: "⌂", vista: vistaInicio },
+    { id: "planilla", texto: "Planilla", icono: "▦", vista: vistaPlanilla },
+    { id: "efectivos", texto: "Efectivos", icono: "☺", vista: vistaEfectivos },
+    { id: "historial", texto: "Historial", icono: "↺", vista: vistaHistorial },
+    { id: "config", texto: "Ajustes", icono: "⚙", vista: vistaConfiguracion }
+  ], actual = "planilla", raiz = document.getElementById("app"), principal = h("main", { id: "principal" }), menu = h("nav", { class: "menu", "aria-label": "Secciones" });
+  function pintarMenu() {
+    reemplazar(menu, ...PANTALLAS.map((p) => h("button", {
+      type: "button",
+      class: `menu-item${p.id === actual ? " activo" : ""}`,
+      "aria-current": p.id === actual ? "page" : null,
+      onclick: () => nav.irA(p.id)
+    }, h("span", { class: "menu-icono", "aria-hidden": "true" }, p.icono), h("span", null, p.texto))));
+  }
+  nav.irA = (id) => {
+    actual = id, pintarMenu(), PANTALLAS.find((p) => p.id === id).vista(principal), window.scrollTo(0, 0);
+  };
+  async function iniciar() {
+    reemplazar(
+      raiz,
+      h("header", { class: "cabecera" }, h("h1", null, "Administrador de Adicionales")),
+      principal,
+      menu
+    );
+    try {
+      await cargar();
+    } catch (err) {
+      reemplazar(principal, h("p", { class: "vacio-lista" }, `No se pudieron leer los datos guardados: ${err.message}`));
+      return;
+    }
+    try {
+      await navigator.storage?.persist?.();
+    } catch {
+    }
+    (enMarco || enMemoria()) && raiz.insertBefore(h(
+      "div",
+      { class: "banda-aviso", role: "note" },
+      enMemoria() ? "Vista de prueba: este navegador no deja guardar. Lo que cargues se pierde al cerrar." : 'Vista de prueba: los datos pueden borrarse. Hacé "Copiar copia" en Ajustes para no perderlos.'
+    ), principal), nav.irA("planilla"), "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost") && navigator.serviceWorker.register("sw.js").catch(() => {
+    });
+  }
+  iniciar();
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="es-AR" data-tema="noche">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pruebas · Administrador de Adicionales</title>
+  <style>
+/* Administrador de Adicionales — modo noche por defecto, botones grandes, alto contraste. */
+
+:root,
+[data-tema="noche"] {
+  --fondo: #0b0f14;
+  --superficie: #151b23;
+  --superficie-2: #1e2630;
+  --borde: #3a4656;
+  --texto: #f4f7fa;
+  --texto-suave: #b4c0cc;
+  --acento: #ffd23f;
+  --acento-texto: #111;
+  --ok: #4ade80;
+  --falta: #ffb020;
+  --falta-fondo: rgba(255, 176, 32, 0.12);
+  --peligro: #ff6b6b;
+  --cerrado: #2a2f36;
+  color-scheme: dark;
+}
+
+[data-tema="dia"] {
+  --fondo: #f3f5f8;
+  --superficie: #ffffff;
+  --superficie-2: #eef1f5;
+  --borde: #9aa6b4;
+  --texto: #0b0f14;
+  --texto-suave: #3d4a59;
+  --acento: #0b3d91;
+  --acento-texto: #fff;
+  --ok: #0f7a3a;
+  --falta: #9a5a00;
+  --falta-fondo: #fff3dc;
+  --peligro: #b3261e;
+  --cerrado: #e3e6ea;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+body.con-modal { overflow: hidden; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+
+:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+.cargando { padding: 2rem; text-align: center; }
+
+/* ---------- Estructura ---------- */
+
+.cabecera {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--fondo);
+  border-bottom: 1px solid var(--borde);
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+}
+.cabecera h1 { margin: 0; font-size: 1.05rem; letter-spacing: .02em; color: var(--texto-suave); font-weight: 600; }
+
+main {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 12px 14px calc(96px + env(safe-area-inset-bottom));
+}
+
+.menu {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  background: var(--superficie);
+  border-top: 1px solid var(--borde);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.menu-item {
+  border: 0; background: none; min-height: 64px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: .8rem; color: var(--texto-suave); cursor: pointer;
+}
+.menu-icono { font-size: 1.45rem; line-height: 1; }
+.menu-item.activo { color: var(--acento); font-weight: 700; }
+.menu-item.activo .menu-icono { transform: scale(1.1); }
+
+.titulo-vista { margin: 6px 0 12px; font-size: 1.5rem; }
+.cabecera-vista { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 12px; }
+.cabecera-vista h2 { margin: 0; font-size: 1.5rem; }
+
+.banda-aviso { background: var(--falta-fondo); color: var(--falta); border-bottom: 1px solid var(--falta); padding: 8px 16px; font-weight: 600; font-size: .92rem; }
+
+/* ---------- Botones y campos ---------- */
+
+.btn {
+  min-height: 52px; padding: 0 18px;
+  border-radius: 12px; border: 2px solid var(--borde);
+  background: var(--superficie-2); color: var(--texto);
+  font-weight: 600; cursor: pointer;
+}
+.btn.primario { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+.btn.peligro { background: var(--peligro); border-color: var(--peligro); color: #fff; }
+.btn.peligro-borde { border-color: var(--peligro); color: var(--peligro); background: transparent; }
+.btn.chico { min-height: 44px; padding: 0 12px; font-size: .95rem; }
+.btn.ancho { width: 100%; margin-top: 12px; }
+main > .btn { width: 100%; margin-top: 12px; }
+
+.btn-icono {
+  min-width: 48px; min-height: 48px; border-radius: 12px;
+  border: 2px solid var(--borde); background: var(--superficie-2); color: var(--texto);
+  font-size: 1.2rem; cursor: pointer;
+}
+.btn-icono.grande { min-width: 56px; min-height: 56px; font-size: 2rem; line-height: 1; }
+
+.entrada {
+  width: 100%; min-height: 52px; padding: 10px 14px;
+  border-radius: 12px; border: 2px solid var(--borde);
+  background: var(--superficie); color: var(--texto);
+}
+.entrada:focus { border-color: var(--acento); outline: none; }
+input[type="search"].entrada { margin-bottom: 10px; }
+
+.campo { display: block; margin-bottom: 14px; }
+.campo-etiqueta { display: block; font-weight: 600; margin-bottom: 6px; }
+.ayuda { display: block; color: var(--texto-suave); font-size: .9rem; margin: 4px 0 10px; }
+
+.fila-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fila-botones { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+
+fieldset { border: 1px solid var(--borde); border-radius: 12px; padding: 10px 14px 6px; margin: 0 0 14px; }
+legend { font-weight: 700; padding: 0 6px; }
+
+.opcion { display: flex; align-items: center; gap: 12px; min-height: 52px; cursor: pointer; }
+.opcion input { width: 24px; height: 24px; accent-color: var(--acento); flex: none; }
+.opcion span { display: flex; flex-direction: column; }
+.opcion small { color: var(--texto-suave); }
+
+.interruptor { display: flex; align-items: center; gap: 10px; min-height: 52px; cursor: pointer; }
+.interruptor input { width: 26px; height: 26px; accent-color: var(--acento); }
+
+.dias-semana { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.chip-check { position: relative; }
+.chip-check input { position: absolute; opacity: 0; inset: 0; }
+.chip-check span {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 52px; min-height: 48px; border-radius: 10px;
+  border: 2px solid var(--borde); font-weight: 600;
+}
+.chip-check input:checked + span { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+.chip-check input:focus-visible + span { outline: 3px solid var(--acento); outline-offset: 2px; }
+
+/* ---------- Tarjetas y listas ---------- */
+
+.tarjeta {
+  display: block; width: 100%; text-align: left;
+  background: var(--superficie); border: 1px solid var(--borde);
+  border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; color: var(--texto);
+}
+.tarjeta h2, .tarjeta h3 { margin: 0 0 10px; }
+.sobretitulo { margin: 0; color: var(--texto-suave); font-size: .9rem; text-transform: uppercase; letter-spacing: .05em; }
+.tarjeta-mes { cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+.grilla-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grilla-2 .tarjeta { margin: 0; }
+.aviso-tarjeta { border-color: var(--falta); }
+
+.lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: 100%; min-height: 60px; padding: 10px 14px; text-align: left;
+  border-radius: 12px; border: 1px solid var(--borde); background: var(--superficie); color: var(--texto); cursor: pointer;
+}
+.item small { color: var(--texto-suave); }
+.item.elegido { border: 2px solid var(--acento); }
+.item.inactivo { opacity: .7; }
+.etiqueta-aviso { color: var(--falta); font-size: .85rem; font-weight: 600; }
+.vacio-lista { color: var(--texto-suave); text-align: center; padding: 16px 0; }
+
+.lista-simple { list-style: none; padding: 0; margin: 0 0 4px; }
+.lista-simple li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+.lista-simple li:last-child { border-bottom: 0; }
+.lista-simple li span { color: var(--texto-suave); }
+.lista-simple li strong { text-align: right; }
+.lista-simple li.pendiente strong { color: var(--falta); }
+
+.pestanas { display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; }
+.pestana {
+  flex: 1; min-height: 48px; padding: 0 14px; white-space: nowrap;
+  border-radius: 12px; border: 2px solid var(--borde); background: var(--superficie); color: var(--texto);
+  font-weight: 600; cursor: pointer;
+}
+.pestana.activa { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
+
+.progreso { height: 10px; border-radius: 6px; background: var(--superficie-2); overflow: hidden; border: 1px solid var(--borde); }
+.progreso-barra { height: 100%; background: var(--ok); transition: width .2s; }
+
+/* ---------- Planilla mensual ---------- */
+
+.barra-mes { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; }
+.titulo-mes {
+  flex: 1; min-height: 56px; border: 0; background: none; color: var(--texto);
+  font-size: 1.6rem; font-weight: 800; cursor: pointer;
+}
+.resumen p { margin: 8px 0 4px; }
+.texto-falta { color: var(--falta); font-weight: 700; }
+.texto-ok { color: var(--ok); font-weight: 700; }
+.barra-acciones { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+
+.dia { background: var(--superficie); border: 1px solid var(--borde); border-radius: 16px; padding: 10px 12px; margin-bottom: 12px; }
+.dia.finde { border-style: dashed; }
+.dia-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.dia-cab h3 { margin: 0; font-size: 1.35rem; display: flex; align-items: baseline; gap: 8px; }
+.dia-cab h3 span { font-size: 1rem; font-weight: 600; color: var(--texto-suave); text-transform: capitalize; }
+
+.chip { font-size: .85rem; font-weight: 700; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--borde); color: var(--texto-suave); }
+.chip.ok { color: var(--ok); border-color: var(--ok); }
+.chip.falta { color: var(--falta); border-color: var(--falta); }
+
+.puesto { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--superficie-2); }
+.puesto-nombre { display: flex; flex-direction: column; font-weight: 600; font-size: .95rem; }
+.puesto-nombre small { color: var(--texto-suave); font-weight: 400; }
+
+.celda {
+  width: 100%; min-height: 54px; padding: 8px 12px;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px;
+  border-radius: 12px; border: 2px solid var(--borde); background: var(--superficie-2); color: var(--texto);
+  text-align: left; font-weight: 700; cursor: pointer;
+}
+.celda .nombre small { color: var(--texto-suave); font-weight: 600; }
+.celda .obs { color: var(--texto-suave); font-weight: 400; font-size: .85rem; }
+.celda.vacia { border: 2px dashed var(--falta); background: var(--falta-fondo); color: var(--falta); }
+.celda.cerrada { background: var(--cerrado); color: var(--texto-suave); border-style: solid; cursor: default; font-weight: 600; }
+
+.tramos { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.tramo { border: 1px solid var(--borde); border-radius: 12px; padding: 10px; }
+.tramo-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+
+/* ---------- Modales ---------- */
+
+#capa-modal:empty { display: none; }
+.modal-fondo {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(0, 0, 0, .65);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.modal {
+  width: 100%; max-width: 640px; max-height: 92vh;
+  display: flex; flex-direction: column;
+  background: var(--superficie); color: var(--texto);
+  border-radius: 20px 20px 0 0; border: 1px solid var(--borde);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.modal.completo { height: 96vh; max-height: 96vh; }
+.modal-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--borde); }
+.modal-cab h2 { margin: 0; font-size: 1.15rem; }
+.modal-cuerpo { padding: 14px; overflow-y: auto; flex: 1; }
+.modal-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--borde); }
+.modal-acciones .btn { flex: 1 1 auto; }
+.texto-grande { font-size: 1.15rem; }
+
+@media (min-width: 700px) {
+  .modal-fondo { align-items: center; }
+  .modal { border-radius: 20px; }
+}
+
+#toast {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 30;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--texto); color: var(--fondo);
+  padding: 12px 18px; border-radius: 12px; font-weight: 700; transition: .2s; max-width: 90vw; text-align: center;
+}
+#toast.visible { opacity: 1; transform: translate(-50%, 0); }
+#toast.error { background: var(--peligro); color: #fff; }
+
+/* ---------- Impresión (A4) ---------- */
+
+#impresion { display: none; }
+
+@page { size: A4 portrait; margin: 12mm 10mm; }
+
+@media print {
+  html, body { background: #fff !important; color: #000 !important; font-size: 10pt; }
+  #app, #capa-modal, #toast { display: none !important; }
+  #impresion { display: block !important; }
+
+  .hoja { color: #000; font-family: Arial, Helvetica, sans-serif; }
+  .hoja-cab { text-align: center; margin-bottom: 6mm; }
+  .hoja-cab h1 { font-size: 15pt; margin: 0 0 2mm; }
+  .hoja-dep { font-size: 11pt; font-weight: 700; margin: 0 0 1mm; }
+  .hoja-filtro { font-size: 9pt; margin: 0; color: #333; }
+  .hoja-pie { margin-top: 5mm; font-size: 8pt; color: #444; text-align: right; }
+
+  .tabla-impresion { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .tabla-impresion th, .tabla-impresion td {
+    border: 0.6pt solid #000; padding: 1.6mm 1.8mm; vertical-align: middle;
+    font-size: 9pt; overflow-wrap: anywhere;
+  }
+  .tabla-impresion thead { display: table-header-group; }
+  .tabla-impresion th { background: #e6e6e6 !important; font-weight: 700; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .tabla-impresion .grupo-dia { break-inside: avoid; page-break-inside: avoid; }
+  .tabla-impresion .grupo-dia tr:first-child td { border-top: 1.4pt solid #000; }
+  .tabla-impresion .col-fecha { font-weight: 700; }
+  .tabla-impresion .col-dia { text-transform: capitalize; }
+  .tabla-impresion .col-efectivo { font-weight: 700; }
+  .tabla-impresion .fila-cerrada td { color: #555; font-style: italic; }
+}
+
+</style>
+</head>
+<body>
+  <main>
+    <h2 class="titulo-vista">Pruebas automáticas</h2>
+    <p id="total"></p>
+    <div id="resultados" class="lista"></div>
+    <a class="btn" href="./" style="display:inline-flex;align-items:center">Volver a la app</a>
+  </main>
+  <script>
+(() => {
+  // diagrama-adicionales/js/core/config-inicial.js
+  function configInicial() {
+    return {
+      version: 1,
+      referencia: "2026-02-27",
+      // primera fecha conocida de la rotación
+      intervalo: 3,
+      // cada cuántos días hay adicional
+      mostrarFinde: !0,
+      dependencia: "",
+      // nombre que va en el encabezado de la planilla impresa
+      objetivos: [
+        {
+          id: "casa",
+          nombre: "Casa de la Provincia",
+          grupo: "otro",
+          dias: [0, 1, 2, 3, 4, 5, 6],
+          puestos: [
+            { id: "casa-dia", nombre: "07 hs a 19 hs", ingreso: "07:00", salida: "19:00" },
+            { id: "casa-noche", nombre: "19 hs a 07 hs", ingreso: "19:00", salida: "07:00" }
+          ]
+        },
+        {
+          id: "nacion",
+          nombre: "Bco. Nación",
+          grupo: "banco",
+          dias: [1, 2, 3, 4, 5],
+          puestos: [
+            { id: "nacion-largo", nombre: "Largo", ingreso: "07:15", salida: "Cierre del tesoro" },
+            { id: "nacion-corto", nombre: "Corto", ingreso: "08:15", salida: "13:00" }
+          ]
+        },
+        {
+          id: "provincia",
+          nombre: "Bco. Provincia",
+          grupo: "banco",
+          dias: [1, 2, 3, 4, 5],
+          puestos: [
+            { id: "provincia-largo", nombre: "Largo", ingreso: "07:00", salida: "Cierre del tesoro" },
+            { id: "provincia-corto", nombre: "Corto", ingreso: "08:00", salida: "Cuando se va el último cliente" }
+          ]
+        },
+        {
+          id: "anses",
+          nombre: "ANSES",
+          grupo: "anses",
+          dias: [1, 2, 3, 4, 5],
+          puestos: [{ id: "anses", nombre: "", ingreso: "08:00", salida: "A confirmar" }]
+        }
+      ],
+      feriados: []
+      // { id, fecha, motivo, cierran: [idObjetivo] }
+    };
+  }
+  var nombrePuesto = (o, p) => [o.nombre, p.nombre].filter(Boolean).join(" ");
+
+  // diagrama-adicionales/js/core/fechas.js
+  var DIAS_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+  var dos = (n) => String(n).padStart(2, "0");
+  function aMs(iso) {
+    let [a, m, d] = iso.split("-").map(Number);
+    return Date.UTC(a, m - 1, d);
+  }
+  function diferenciaDias(desde, hasta) {
+    return Math.round((aMs(hasta) - aMs(desde)) / 864e5);
+  }
+  function diaSemana(iso) {
+    return new Date(aMs(iso)).getUTCDay();
+  }
+  function mod(a, n) {
+    return (a % n + n) % n;
+  }
+  function claveMes(anio, mes) {
+    return `${anio}-${dos(mes)}`;
+  }
+  function diasDelMes(anio, mes) {
+    let n = new Date(Date.UTC(anio, mes, 0)).getUTCDate(), res2 = [];
+    for (let d = 1; d <= n; d++) res2.push(`${anio}-${dos(mes)}-${dos(d)}`);
+    return res2;
+  }
+  function fechasAdicional(anio, mes, { referencia, intervalo = 3, extra = [], quitadas = [] }) {
+    let prefijo = claveMes(anio, mes), set = /* @__PURE__ */ new Set();
+    if (referencia && intervalo > 0)
+      for (let d of diasDelMes(anio, mes))
+        mod(diferenciaDias(referencia, d), intervalo) === 0 && set.add(d);
+    for (let d of extra) d.startsWith(prefijo) && set.add(d);
+    for (let d of quitadas) set.delete(d);
+    return [...set].sort();
+  }
+  var fmtDM = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  var etiquetaLarga = (iso) => `${fmtDM(iso)} (${DIAS_LARGO[diaSemana(iso)]})`;
+
+  // diagrama-adicionales/js/core/planillas.js
+  var claveCelda = (fecha, puestoId) => `${fecha}|${puestoId}`, esFinde = (iso) => [0, 6].includes(diaSemana(iso));
+  function fechasDelMes(config, anio, mes) {
+    return fechasAdicional(anio, mes, { referencia: config.referencia, intervalo: Number(config.intervalo) || 3 });
+  }
+  function feriadoQueCierra(fecha, objetivoId, feriados = []) {
+    return feriados.find((f) => f.fecha === fecha && (f.cierran || []).includes(objetivoId)) || null;
+  }
+  function armarMes(config, anio, mes, { incluirFinde = !0, objetivos = null } = {}) {
+    return fechasDelMes(config, anio, mes).filter((f) => incluirFinde || !esFinde(f)).map((fecha) => {
+      let ds = diaSemana(fecha), puestos = [];
+      for (let o of config.objetivos) {
+        if (objetivos && !objetivos.includes(o.id) || !o.dias.includes(ds)) continue;
+        let fer = feriadoQueCierra(fecha, o.id, config.feriados);
+        for (let p of o.puestos)
+          puestos.push({
+            objetivo: o,
+            puesto: p,
+            etiqueta: nombrePuesto(o, p),
+            clave: claveCelda(fecha, p.id),
+            cerrado: !!fer,
+            motivo: fer ? fer.motivo || "Feriado" : ""
+          });
+      }
+      return { fecha, dia: DIAS_LARGO[ds], finde: esFinde(fecha), puestos };
+    });
+  }
+  function estaCubierto(datosMes, clave) {
+    let t = datosMes?.asig?.[clave];
+    return !!(t && t.length && t.every((x) => x.efectivoId));
+  }
+  function resumen(dias, datosMes) {
+    let total = 0, cubiertos = 0;
+    for (let d of dias)
+      for (let p of d.puestos)
+        p.cerrado || (total++, estaCubierto(datosMes, p.clave) && cubiertos++);
+    return { total, cubiertos, pendientes: total - cubiertos };
+  }
+
+  // diagrama-adicionales/js/pruebas.js
+  var igual = (a, b) => JSON.stringify(a) === JSON.stringify(b), dd = (lista) => lista.map((f) => f.slice(8));
+  function correrPruebas() {
+    let res2 = [], t = (nombre, ok2, detalle = "") => res2.push({ nombre, ok: !!ok2, detalle }), cfg = configInicial(), fechas = (a, m) => fechasAdicional(a, m, { referencia: cfg.referencia, intervalo: cfg.intervalo });
+    t("Referencia 27/02/2026 es fecha de adicional", fechas(2026, 2).includes("2026-02-27"), dd(fechas(2026, 2)).join(", "));
+    let dic = dd(fechas(2026, 12));
+    t(
+      "Diciembre 2026: 03, 06, 09, 12, 15, 18, 21, 24, 27, 30",
+      igual(dic, ["03", "06", "09", "12", "15", "18", "21", "24", "27", "30"]),
+      dic.join(", ")
+    );
+    let nov = dd(fechas(2026, 11));
+    t(
+      "Noviembre 2026: 03, 06, 09, 12, 15, 18, 21, 24, 27, 30",
+      igual(nov, ["03", "06", "09", "12", "15", "18", "21", "24", "27", "30"]),
+      nov.join(", ")
+    ), t("Continuidad febrero → marzo 2026 (27/02 → 02/03)", fechas(2026, 3)[0] === "2026-03-02", fechas(2026, 3)[0]), t("Continuidad entre años (30/12/2026 → 02/01/2027)", fechas(2027, 1)[0] === "2027-01-02", fechas(2027, 1)[0]);
+    let todas = [];
+    for (let a = 2026; a <= 2028; a++) for (let m = 1; m <= 12; m++) todas.push(...fechas(a, m));
+    todas = todas.filter((f) => f >= "2026-02-27");
+    let continuo = !0;
+    for (let i = 1; i < todas.length; i++)
+      if ((Date.parse(todas[i]) - Date.parse(todas[i - 1])) / 864e5 !== 3) {
+        continuo = !1;
+        break;
+      }
+    t("Secuencia cada 3 días sin cortes de 2026 a 2028 (incluye bisiesto 2028)", continuo, `${todas.length} fechas`), t("Días de la semana: 03/12/2026 es jueves", DIAS_LARGO[diaSemana("2026-12-03")] === "jueves", etiquetaLarga("2026-12-03")), t("Días de la semana: 02/01/2027 es sábado", DIAS_LARGO[diaSemana("2027-01-02")] === "sábado");
+    let conFinde = armarMes(cfg, 2026, 12, { incluirFinde: !0 }).map((d) => d.fecha), sinFinde = armarMes(cfg, 2026, 12, { incluirFinde: !1 }).map((d) => d.fecha);
+    t(
+      "Ocultar sábados y domingos no cambia la secuencia",
+      igual(sinFinde, conFinde.filter((f) => ![0, 6].includes(diaSemana(f)))) && dd(sinFinde).join(",") === "03,09,15,18,21,24,30",
+      dd(sinFinde).join(", ")
+    );
+    let d03 = armarMes(cfg, 2026, 12).find((d) => d.fecha === "2026-12-03"), d06 = armarMes(cfg, 2026, 12).find((d) => d.fecha === "2026-12-06");
+    t("Día hábil: 7 puestos (Casa ×2, Nación ×2, Provincia ×2, ANSES)", d03.puestos.length === 7, d03.puestos.map((p) => p.etiqueta).join(" / ")), t("Domingo: solo Casa de la Provincia", d06.puestos.length === 2 && d06.puestos.every((p) => p.objetivo.id === "casa"));
+    let cfgF = { ...cfg, feriados: [{ id: "x", fecha: "2026-12-03", motivo: "Prueba", cierran: ["nacion", "provincia"] }] }, f03 = armarMes(cfgF, 2026, 12).find((d) => d.fecha === "2026-12-03");
+    t(
+      "Feriado bancario: bancos sin servicio, ANSES y Casa abiertos",
+      f03.puestos.filter((p) => p.cerrado).length === 4 && !f03.puestos.find((p) => p.objetivo.id === "anses").cerrado
+    );
+    let dm = { asig: { "2026-12-03|casa-dia": [{ efectivoId: "a" }], "2026-12-03|casa-noche": [{ efectivoId: "b", desde: "19:00", hasta: "23:00" }, { efectivoId: "", desde: "23:00", hasta: "07:00" }] }, obs: {} }, r = resumen(armarMes(cfg, 2026, 12), dm);
+    return t("Contador: turno dividido con un tramo vacío cuenta como pendiente", r.cubiertos === 1, `${r.cubiertos} de ${r.total}`), res2;
+  }
+
+  // diagrama-adicionales/_entrada_pruebas.js
+  var res = correrPruebas(), ok = res.filter((r) => r.ok).length;
+  document.getElementById("total").innerHTML = `<strong>${ok} de ${res.length} pruebas OK</strong>`;
+  var cont = document.getElementById("resultados");
+  for (let r of res) {
+    let d = document.createElement("div");
+    d.className = "item", d.style.borderColor = r.ok ? "var(--ok)" : "var(--peligro)";
+    let s = document.createElement("strong");
+    s.textContent = `${r.ok ? "✅" : "❌"} ${r.nombre}`;
+    let sm = document.createElement("small");
+    sm.textContent = r.detalle, d.append(s, sm), cont.append(d);
+  }
+})();
+
+</script>
+</body>
+</html>
