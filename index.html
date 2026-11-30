@@ -104,6 +104,7 @@ main {
 .cabecera-vista { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 12px; }
 .cabecera-vista h2 { margin: 0; font-size: 1.5rem; }
 
+.banda-aviso.banda-nueva { display: block; width: 100%; border: 0; text-align: left; cursor: pointer; background: #4ade80; color: #06240f; border-bottom: 1px solid #4ade80; }
 .banda-aviso { background: var(--falta-fondo); color: var(--falta); border-bottom: 1px solid var(--falta); padding: 8px 16px; font-weight: 600; font-size: .92rem; }
 
 /* ---------- Botones y campos ---------- */
@@ -250,6 +251,12 @@ legend { font-weight: 700; padding: 0 6px; }
 .tramo { border: 1px solid var(--borde); border-radius: 12px; padding: 10px; }
 .tramo-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 
+.bloque-mes { border-top: 1px solid var(--borde); padding-top: 10px; margin-top: 10px; }
+.bloque-mes .lista-simple li strong { text-align: right; font-size: .95rem; }
+.item-envio-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; }
+.btn.whatsapp { background: #25d366; border-color: #25d366; color: #06240f; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 800; }
+textarea.entrada { resize: vertical; line-height: 1.45; }
+
 /* ---------- Modales ---------- */
 
 #capa-modal:empty { display: none; }
@@ -393,6 +400,9 @@ legend { font-weight: 700; padding: 0 6px; }
       mostrarFinde: !0,
       dependencia: "",
       // nombre que va en el encabezado de la planilla impresa
+      plantillaEnvio: `Hola {nombre}, estos son tus adicionales de {mes}:
+{lista}
+Cualquier cambio, avisame.`,
       objetivos: [
         {
           id: "casa",
@@ -523,54 +533,180 @@ legend { font-weight: 700; padding: 0 6px; }
     return [Math.floor(t / 12), t % 12 + 1];
   }
 
+  // diagrama-adicionales/js/core/planificacion.js
+  var ESTADOS_OFERTA = ["pendiente", "aceptada", "rechazada", "cancelada"], MODOS_OFRECIMIENTO = ["simultanea", "secuencial"], RE_MES = /^\d{4}-\d{2}$/, RE_CLAVE = /^(\d{4}-\d{2}-\d{2})\|(.+)$/, RE_HORA = /^\d{2}:\d{2}$/, esObjeto = (v) => v !== null && typeof v == "object" && !Array.isArray(v), texto = (v, porDefecto = "") => typeof v == "string" ? v : typeof v == "number" ? String(v) : porDefecto, fechaHora = (v) => typeof v == "string" && v ? v : null;
+  function nuevoId(prefijo = "id") {
+    let r = globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    return `${prefijo}-${r}`;
+  }
+  var esClaveMes = (k) => typeof k == "string" && RE_MES.test(k);
+  function planificacionVacia(mes) {
+    return { formato: 1, mes, puestos: {} };
+  }
+  function normalizarCopia(c) {
+    if (!esObjeto(c)) return null;
+    let res = { ...c };
+    for (let k of Object.keys(res)) typeof res[k] != "string" && delete res[k];
+    return Object.keys(res).length ? res : null;
+  }
+  function normalizarOferta(o, i = 0) {
+    if (!esObjeto(o)) return null;
+    let estado2 = ESTADOS_OFERTA.includes(o.estado) ? o.estado : "pendiente", orden = Number.isFinite(Number(o.orden)) && Number(o.orden) > 0 ? Number(o.orden) : i + 1;
+    return {
+      ...o,
+      id: texto(o.id) || nuevoId("oferta"),
+      efectivoId: texto(o.efectivoId),
+      estado: estado2,
+      orden,
+      creada: fechaHora(o.creada),
+      respondida: fechaHora(o.respondida),
+      observacion: texto(o.observacion),
+      copia: normalizarCopia(o.copia),
+      incorporada: esObjeto(o.incorporada) ? { ...o.incorporada } : null
+    };
+  }
+  function normalizarTramo(t, i = 0, modoHeredado = "simultanea") {
+    if (!esObjeto(t)) return null;
+    let ofertas = Array.isArray(t.ofertas) ? t.ofertas.map((o, j) => normalizarOferta(o, j)).filter(Boolean) : [];
+    return {
+      ...t,
+      id: texto(t.id) || `tramo-${i + 1}`,
+      desde: RE_HORA.test(t.desde) ? t.desde : "",
+      hasta: RE_HORA.test(t.hasta) ? t.hasta : "",
+      modo: MODOS_OFRECIMIENTO.includes(t.modo) ? t.modo : modoHeredado,
+      ofertas
+    };
+  }
+  function normalizarPuestoPlan(clave, p) {
+    let m = RE_CLAVE.exec(clave);
+    if (!m || !esObjeto(p)) return null;
+    let modoPuesto = MODOS_OFRECIMIENTO.includes(p.modo) ? p.modo : "simultanea", tramosCrudos = Array.isArray(p.tramos) ? p.tramos : [];
+    !tramosCrudos.length && Array.isArray(p.ofertas) && p.ofertas.length && (tramosCrudos = [{ id: "tramo-1", desde: texto(p.desde), hasta: texto(p.hasta), ofertas: p.ofertas }]);
+    let tramos = tramosCrudos.map((t, i) => normalizarTramo(t, i, modoPuesto)).filter(Boolean), vistos = /* @__PURE__ */ new Set();
+    tramos.forEach((t, i) => {
+      vistos.has(t.id) && (t.id = `tramo-${i + 1}-${nuevoId("x").slice(-6)}`), vistos.add(t.id);
+    });
+    let res = {
+      ...p,
+      fecha: m[1],
+      puestoId: m[2],
+      copia: normalizarCopia(p.copia),
+      tramos,
+      creado: fechaHora(p.creado),
+      modificado: fechaHora(p.modificado)
+    };
+    return delete res.ofertas, res;
+  }
+  function normalizarPlanificacion(crudo, claveMes2) {
+    let mes = esClaveMes(claveMes2) ? claveMes2 : esObjeto(crudo) && esClaveMes(crudo.mes) ? crudo.mes : "";
+    if (!esObjeto(crudo)) return planificacionVacia(mes);
+    let puestos = {};
+    if (esObjeto(crudo.puestos))
+      for (let [clave, p] of Object.entries(crudo.puestos)) {
+        let n = normalizarPuestoPlan(clave, p);
+        n && (puestos[clave] = n);
+      }
+    return { ...crudo, formato: 1, mes, puestos };
+  }
+
   // diagrama-adicionales/js/datos/repo.js
-  var estado = {
+  var PREFIJO_MES = "mes:", PREFIJO_PLAN = "planificacion:", PREFIJO_ENVIO = "envios:", estado = {
     config: configInicial(),
     efectivos: [],
-    meses: {}
+    meses: {},
     // 'AAAA-MM' -> { asig: { 'fecha|puesto': [{ efectivoId, desde?, hasta? }] }, obs: { 'fecha|puesto': 'texto' } }
+    planificaciones: {},
+    // 'AAAA-MM' -> ver core/planificacion.js
+    envios: {}
+    // 'AAAA-MM' -> { idEfectivo: { enviado: ISO, cantidad, huella } }
   };
   async function cargar() {
     let pares = await todos();
-    estado.config = configInicial(), estado.efectivos = [], estado.meses = {};
+    estado.config = configInicial(), estado.efectivos = [], estado.meses = {}, estado.planificaciones = {}, estado.envios = {};
     for (let [k, v] of pares)
-      k === "config" ? estado.config = completarConfig(v) : k === "efectivos" ? estado.efectivos = Array.isArray(v) ? v : [] : k.startsWith("mes:") && (estado.meses[k.slice(4)] = normalizarMes(v));
+      if (k === "config") estado.config = completarConfig(v);
+      else if (k === "efectivos") estado.efectivos = Array.isArray(v) ? v : [];
+      else if (k.startsWith(PREFIJO_MES)) estado.meses[k.slice(PREFIJO_MES.length)] = normalizarMes(v);
+      else if (k.startsWith(PREFIJO_PLAN)) {
+        let km = k.slice(PREFIJO_PLAN.length);
+        esClaveMes(km) && (estado.planificaciones[km] = normalizarPlanificacion(v, km));
+      } else if (k.startsWith(PREFIJO_ENVIO)) {
+        let km = k.slice(PREFIJO_ENVIO.length);
+        esClaveMes(km) && (estado.envios[km] = normalizarEnvios(v));
+      }
     pares.length || await guardar("config");
+  }
+  function normalizarEnvios(v) {
+    let res = {};
+    if (v && typeof v == "object" && !Array.isArray(v))
+      for (let [id, e] of Object.entries(v))
+        e && typeof e == "object" && typeof e.enviado == "string" && (res[id] = { ...e });
+    return res;
   }
   function normalizarMes(v) {
     return { asig: v?.asig || {}, obs: v?.obs || {} };
   }
   async function guardar(nombre) {
     let valor;
-    nombre === "config" ? valor = estado.config : nombre === "efectivos" ? valor = estado.efectivos : nombre.startsWith("mes:") && (valor = estado.meses[nombre.slice(4)]), await escribir(nombre, valor);
+    if (nombre === "config") valor = estado.config;
+    else if (nombre === "efectivos") valor = estado.efectivos;
+    else if (nombre.startsWith(PREFIJO_MES)) valor = estado.meses[nombre.slice(PREFIJO_MES.length)];
+    else if (nombre.startsWith(PREFIJO_PLAN)) valor = estado.planificaciones[nombre.slice(PREFIJO_PLAN.length)];
+    else if (nombre.startsWith(PREFIJO_ENVIO)) valor = estado.envios[nombre.slice(PREFIJO_ENVIO.length)];
+    else throw new Error(`Clave desconocida: ${nombre}`);
+    await escribir(nombre, valor);
   }
   function datosMes(claveMes2) {
     var _a;
     return (_a = estado.meses)[claveMes2] || (_a[claveMes2] = { asig: {}, obs: {} }), estado.meses[claveMes2];
   }
-  var guardarMes = (claveMes2) => guardar(`mes:${claveMes2}`), FIRMA = "administrador-adicionales";
+  var guardarMes = (claveMes2) => guardar(`${PREFIJO_MES}${claveMes2}`);
+  function datosEnvios(claveMes2) {
+    var _a;
+    return (_a = estado.envios)[claveMes2] || (_a[claveMes2] = {}), estado.envios[claveMes2];
+  }
+  var guardarEnvios = (claveMes2) => guardar(`${PREFIJO_ENVIO}${claveMes2}`), FIRMA = "administrador-adicionales", VERSION_RESPALDO = 2;
   function armarRespaldo() {
     return {
       app: FIRMA,
-      version: 1,
+      version: VERSION_RESPALDO,
       creado: (/* @__PURE__ */ new Date()).toISOString(),
       config: estado.config,
       efectivos: estado.efectivos,
-      meses: estado.meses
+      meses: estado.meses,
+      planificaciones: estado.planificaciones,
+      envios: estado.envios
     };
   }
   function validarRespaldo(obj) {
-    if (!obj || obj.app !== FIRMA) throw new Error("El archivo no es un respaldo de esta app.");
-    if (!Array.isArray(obj.efectivos) || typeof obj.meses != "object" || !obj.config)
+    if (!obj || typeof obj != "object" || obj.app !== FIRMA) throw new Error("El archivo no es un respaldo de esta app.");
+    let version = obj.version == null ? 1 : Number(obj.version);
+    if (!Number.isInteger(version) || version < 1) throw new Error("El respaldo tiene una versión inválida.");
+    if (version > VERSION_RESPALDO)
+      throw new Error("El respaldo fue creado con una versión más nueva de la app. Actualizá la app y volvé a intentar.");
+    let esObj = (v) => v !== null && typeof v == "object" && !Array.isArray(v);
+    if (!Array.isArray(obj.efectivos) || !esObj(obj.meses) || !esObj(obj.config))
       throw new Error("El respaldo está incompleto o dañado.");
-    return obj;
+    let planificaciones = {}, envios = {};
+    if (version >= 2) {
+      if (obj.planificaciones != null && !esObj(obj.planificaciones)) throw new Error("Las planificaciones del respaldo están dañadas.");
+      planificaciones = obj.planificaciones || {}, envios = esObj(obj.envios) ? obj.envios : {};
+    }
+    return { ...obj, version, planificaciones, envios };
   }
   async function restaurar(obj) {
-    validarRespaldo(obj);
-    let pares = [["config", completarConfig(obj.config)], ["efectivos", obj.efectivos]];
-    for (let [k, v] of Object.entries(obj.meses))
-      /^\d{4}-\d{2}$/.test(k) && pares.push([`mes:${k}`, normalizarMes(v)]);
+    let r = validarRespaldo(obj), pares = [["config", completarConfig(r.config)], ["efectivos", r.efectivos]];
+    for (let [k, v] of Object.entries(r.meses))
+      esClaveMes(k) && pares.push([`${PREFIJO_MES}${k}`, normalizarMes(v)]);
+    for (let [k, v] of Object.entries(r.planificaciones))
+      esClaveMes(k) && pares.push([`${PREFIJO_PLAN}${k}`, normalizarPlanificacion(v, k)]);
+    for (let [k, v] of Object.entries(r.envios))
+      esClaveMes(k) && pares.push([`${PREFIJO_ENVIO}${k}`, normalizarEnvios(v)]);
     await reemplazarTodo(pares), await cargar();
+  }
+  function resumenRespaldo(r) {
+    let planes = Object.values(r.planificaciones || {}).filter((p) => p && typeof p == "object" && p.puestos && Object.keys(p.puestos).length).length;
+    return { efectivos: r.efectivos.length, meses: Object.keys(r.meses).length, planificaciones: planes, version: r.version };
   }
   var nombreArchivoRespaldo = () => `adicionales-respaldo-${hoyISO()}.json`;
 
@@ -638,9 +774,9 @@ legend { font-weight: 700; padding: 0 6px; }
     });
   }
   var temporizador;
-  function aviso(texto, tipo = "ok") {
+  function aviso(texto2, tipo = "ok") {
     let t = document.getElementById("toast");
-    t.textContent = texto, t.className = `visible ${tipo}`, clearTimeout(temporizador), temporizador = setTimeout(() => {
+    t.textContent = texto2, t.className = `visible ${tipo}`, clearTimeout(temporizador), temporizador = setTimeout(() => {
       t.className = "";
     }, 3e3);
   }
@@ -734,12 +870,12 @@ legend { font-weight: 700; padding: 0 6px; }
         h("p", { class: "sobretitulo" }, proximo.fecha === hoy2 ? "Adicional de hoy" : "Próximo adicional"),
         h("h2", null, `${proximo.dia[0].toUpperCase()}${proximo.dia.slice(1)} ${fmtDMA(proximo.fecha)}`),
         h("ul", { class: "lista-simple" }, proximo.puestos.map((p) => {
-          let t = dm.asig[p.clave] || [], texto;
-          return p.cerrado ? texto = `Sin servicio (${p.motivo})` : t.length ? texto = t.map((x) => x.efectivoId ? nombreConJerarquia(ef(x.efectivoId)) : "Falta").join(" / ") : texto = "Pendiente", h(
+          let t = dm.asig[p.clave] || [], texto2;
+          return p.cerrado ? texto2 = `Sin servicio (${p.motivo})` : t.length ? texto2 = t.map((x) => x.efectivoId ? nombreConJerarquia(ef(x.efectivoId)) : "Falta").join(" / ") : texto2 = "Pendiente", h(
             "li",
             { class: !p.cerrado && (!t.length || t.some((x) => !x.efectivoId)) ? "pendiente" : null },
             h("span", null, p.etiqueta),
-            h("strong", null, texto)
+            h("strong", null, texto2)
           );
         })),
         h("button", { class: "btn primario ancho", type: "button", onclick: () => {
@@ -864,13 +1000,13 @@ legend { font-weight: 700; padding: 0 6px; }
     );
   }
   function abrirImpresion(anio, mes) {
-    let incluirFinde = !0, elegidos = new Set(estado.config.objetivos.map((o) => o.id)), opcion = (valor, texto, detalle) => h(
+    let incluirFinde = !0, elegidos = new Set(estado.config.objetivos.map((o) => o.id)), opcion = (valor, texto2, detalle) => h(
       "label",
       { class: "opcion" },
       h("input", { type: "radio", name: "alcance", value: valor, checked: valor === "todas", onchange: () => {
         incluirFinde = valor === "todas";
       } }),
-      h("span", null, h("strong", null, texto), h("small", null, detalle))
+      h("span", null, h("strong", null, texto2), h("small", null, detalle))
     ), m = abrirModal({
       titulo: `PDF · ${nombreMes(anio, mes)}`,
       foco: !1,
@@ -915,6 +1051,161 @@ legend { font-weight: 700; padding: 0 6px; }
     });
   }
 
+  // diagrama-adicionales/js/core/envios.js
+  var PLANTILLA_ENVIO = `Hola {nombre}, estos son tus adicionales de {mes}:
+{lista}
+Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1);
+  function textoPuesto(p, tramo, varios) {
+    if (varios) return `${p.etiqueta.replace(/\s*\d{2} hs a \d{2} hs$/, "")} de ${tramo.desde} a ${tramo.hasta} hs`;
+    let m = /^(\d{2}) hs a (\d{2}) hs$/.exec((p.puesto.nombre || "").trim());
+    return m ? `${p.objetivo.nombre}, ${m[1]} a ${m[2]} hs` : /\bhs\b/.test(p.puesto.nombre || "") ? p.etiqueta : `${p.etiqueta}, ${p.puesto.ingreso} hs`;
+  }
+  function fechasPorEfectivo(config, datosMes2, anio, mes) {
+    let res = /* @__PURE__ */ new Map();
+    for (let dia of armarMes(config, anio, mes, { incluirFinde: !0 }))
+      for (let p of dia.puestos) {
+        if (p.cerrado) continue;
+        let tramos = datosMes2?.asig?.[p.clave] || [];
+        for (let t of tramos)
+          t.efectivoId && (res.has(t.efectivoId) || res.set(t.efectivoId, []), res.get(t.efectivoId).push({ fecha: dia.fecha, texto: textoPuesto(p, t, tramos.length > 1) }));
+      }
+    for (let lista of res.values()) lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    return res;
+  }
+  var lineaFecha = (f) => `• ${mayus(DIAS_CORTO[diaSemana(f.fecha)])} ${fmtDM(f.fecha)}: ${f.texto}`;
+  function armarMensaje(efectivo, fechas, anio, mes, plantilla = PLANTILLA_ENVIO) {
+    let nombre = (efectivo?.nombre || efectivo?.apellido || "").trim();
+    return (plantilla || PLANTILLA_ENVIO).replaceAll("{nombre}", nombre).replaceAll("{mes}", `${MESES[mes - 1]} ${anio}`).replaceAll("{lista}", fechas.map(lineaFecha).join(`
+`)).replaceAll("{cantidad}", String(fechas.length));
+  }
+  function huella(fechas) {
+    let s = fechas.map((f) => `${f.fecha}|${f.texto}`).join(`
+`), h2 = 5381;
+    for (let i = 0; i < s.length; i++) h2 = (h2 * 33 ^ s.charCodeAt(i)) >>> 0;
+    return h2.toString(36);
+  }
+  function telefonoWhatsApp(tel) {
+    let d = String(tel || "").replace(/\D/g, "");
+    if (!d) return null;
+    if (d.startsWith("00") && (d = d.slice(2)), d.startsWith("54") && (d = d.slice(2), d.startsWith("9") && (d = d.slice(1))), d.startsWith("0") && (d = d.slice(1)), d.length === 12) {
+      let posiciones = d.startsWith("11") ? [2] : [3, 4, 2];
+      for (let i of posiciones)
+        if (d.slice(i, i + 2) === "15") {
+          d = d.slice(0, i) + d.slice(i + 2);
+          break;
+        }
+    }
+    return d.length === 10 ? `549${d}` : null;
+  }
+  function enlaceWhatsApp(numero, texto2) {
+    let t = encodeURIComponent(texto2);
+    return numero ? `https://wa.me/${numero}?text=${t}` : `https://wa.me/?text=${t}`;
+  }
+  var mostrarNumero = (n) => n ? `+54 9 ${n.slice(3)}` : "";
+
+  // diagrama-adicionales/js/vistas/envios.js
+  function estadoEnvio(km, id, fechas) {
+    let env = datosEnvios(km)[id];
+    return env ? { estado: env.huella === huella(fechas) ? "enviado" : "cambio", fecha: env.enviado } : { estado: "sin" };
+  }
+  function abrirEnvios(anio, mes) {
+    let km = claveMes(anio, mes), lista = h("div", { class: "lista" });
+    function pintar() {
+      let porEf = fechasPorEfectivo(estado.config, datosMes(km), anio, mes), envios = datosEnvios(km), items = [...porEf.entries()].map(([id, fechas]) => ({ id, fechas, e: estado.efectivos.find((x) => x.id === id) })).sort((a, b) => a.e && b.e ? porApellido(a.e, b.e) : a.e ? -1 : 1);
+      if (!items.length) {
+        reemplazar(lista, h("p", { class: "vacio-lista" }, "Todavía no hay efectivos asignados en este mes."));
+        return;
+      }
+      let pendientes = items.filter(({ id, fechas }) => !envios[id] || envios[id].huella !== huella(fechas)).length;
+      reemplazar(
+        lista,
+        h("p", { class: "ayuda" }, pendientes ? `${items.length} efectivos con adicionales · faltan enviar ${pendientes}` : `${items.length} efectivos con adicionales · todos enviados`),
+        items.map(({ id, fechas, e }) => {
+          let env = envios[id], chip;
+          return env ? env.huella !== huella(fechas) ? chip = h("span", { class: "chip falta" }, "Cambió: reenviar") : chip = h("span", { class: "chip ok" }, `Enviado ${fmtDMA(env.enviado.slice(0, 10)).slice(0, 5)}`) : chip = h("span", { class: "chip falta" }, "Sin enviar"), h(
+            "button",
+            { type: "button", class: "item item-envio", onclick: () => abrirMensajeEfectivo(anio, mes, id, pintar) },
+            h("span", { class: "item-envio-fila" }, h("strong", null, nombreConJerarquia(e)), chip),
+            h("small", null, `${fechas.length} ${fechas.length === 1 ? "fecha" : "fechas"}${e?.telefono ? "" : " · sin teléfono"}`)
+          );
+        })
+      );
+    }
+    let m = abrirModal({
+      titulo: `Enviar a cada efectivo · ${nombreMes(anio, mes)}`,
+      completo: !0,
+      foco: !1,
+      cuerpo: [
+        h("p", { class: "ayuda" }, "Cada uno recibe la lista de sus fechas de la planilla definitiva. Tocá un nombre para ver y enviar su mensaje."),
+        lista
+      ],
+      acciones: [h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cerrar")]
+    });
+    pintar();
+  }
+  function abrirMensajeEfectivo(anio, mes, id, alCambiar = () => {
+  }) {
+    let km = claveMes(anio, mes), fechas = fechasPorEfectivo(estado.config, datosMes(km), anio, mes).get(id) || [], e = estado.efectivos.find((x) => x.id === id), envios = datosEnvios(km), numero = telefonoWhatsApp(e?.telefono), texto2 = h("textarea", { class: "entrada", rows: String(Math.min(18, fechas.length * 2 + 5)) });
+    texto2.value = armarMensaje(e, fechas, anio, mes, estado.config.plantillaEnvio);
+    let marcar = async () => {
+      envios[id] = { enviado: (/* @__PURE__ */ new Date()).toISOString(), cantidad: fechas.length, huella: huella(fechas) }, await guardarEnvios(km), alCambiar();
+    }, enlace = h("a", {
+      class: "btn whatsapp",
+      href: enlaceWhatsApp(numero, texto2.value),
+      target: "_blank",
+      rel: "noopener",
+      onclick: () => {
+        setTimeout(async () => {
+          await marcar(), m.cerrar(), aviso("Marcado como enviado");
+        }, 300);
+      }
+    }, "Abrir WhatsApp");
+    texto2.addEventListener("input", () => {
+      enlace.href = enlaceWhatsApp(numero, texto2.value);
+    });
+    let telInfo;
+    numero ? telInfo = h("p", { class: "ayuda" }, `Se abre el chat con ${mostrarNumero(numero)}.`) : e?.telefono ? telInfo = h("p", { class: "ayuda texto-falta" }, `No entiendo el teléfono "${e.telefono}". WhatsApp te va a pedir elegir el contacto. Corregilo en Efectivos (ej.: 221 15 555-1234).`) : telInfo = h("p", { class: "ayuda" }, "No tiene teléfono cargado: WhatsApp te va a pedir elegir el contacto. Podés cargarlo en Efectivos.");
+    let m = abrirModal({
+      titulo: nombreConJerarquia(e),
+      completo: !0,
+      foco: !1,
+      cuerpo: [
+        h("p", { class: "ayuda" }, `${fechas.length} ${fechas.length === 1 ? "adicional" : "adicionales"} en ${nombreMes(anio, mes)}:`),
+        h("ul", { class: "lista-simple" }, fechas.map((f) => h("li", null, h("span", null, lineaFecha(f).slice(2))))),
+        campo("Mensaje (lo podés corregir)", texto2),
+        telInfo,
+        envios[id] ? h("p", { class: "ayuda" }, `Último envío: ${fmtDMA(envios[id].enviado.slice(0, 10))}${envios[id].huella !== huella(fechas) ? " · la planilla cambió desde entonces" : ""}`) : null
+      ],
+      acciones: [
+        h("button", {
+          class: "btn",
+          type: "button",
+          onclick: async () => {
+            try {
+              await navigator.clipboard.writeText(texto2.value), aviso("Mensaje copiado");
+            } catch {
+              aviso("No se pudo copiar", "error");
+            }
+          }
+        }, "Copiar"),
+        envios[id] ? h("button", {
+          class: "btn",
+          type: "button",
+          onclick: async () => {
+            delete envios[id], await guardarEnvios(km), alCambiar(), m.cerrar(), aviso("Marcado como no enviado");
+          }
+        }, "Marcar no enviado") : h("button", {
+          class: "btn",
+          type: "button",
+          onclick: async () => {
+            await marcar(), m.cerrar(), aviso("Marcado como enviado");
+          }
+        }, "Marcar enviado"),
+        enlace
+      ]
+    });
+  }
+
   // diagrama-adicionales/js/vistas/planilla.js
   var esHora = (s) => /^\d{2}:\d{2}$/.test(s || "");
   function vistaPlanilla(cont) {
@@ -928,8 +1219,8 @@ legend { font-weight: 700; padding: 0 6px; }
               t.efectivoId && (mapa.has(t.efectivoId) || mapa.set(t.efectivoId, []), mapa.get(t.efectivoId).push(p.etiqueta));
         return mapa;
       }
-      async function guardarYRepintar(texto) {
-        await guardarMes(km), render(), texto && aviso(texto);
+      async function guardarYRepintar(texto2) {
+        await guardarMes(km), render(), texto2 && aviso(texto2);
       }
       function irAMes(delta) {
         nav.mes = mesSiguiente(anio, mes, delta), render(), window.scrollTo(0, 0);
@@ -1165,6 +1456,7 @@ legend { font-weight: 700; padding: 0 6px; }
           "div",
           { class: "barra-acciones" },
           interruptorFinde,
+          h("button", { class: "btn", type: "button", onclick: () => abrirEnvios(anio, mes) }, "Enviar a cada efectivo"),
           h("button", {
             class: "btn primario",
             type: "button",
@@ -1252,6 +1544,7 @@ legend { font-weight: 700; padding: 0 6px; }
         campo("Nombre", inp("nombre", { autocapitalize: "words" })),
         campo("Jerarquía *", inp("jerarquia", { list: "lista-jerarquias", placeholder: "Ej.: Sgto." }), "Elegí de la lista o escribí otra."),
         campo("Dependencia", inp("dependencia", { list: "lista-dependencias", autocapitalize: "words" }), "Donde presta servicio."),
+        campo("Teléfono (opcional)", inp("telefono", { type: "tel", inputmode: "tel", placeholder: "Ej.: 221 555-1234" }), "Para enviarle ofrecimientos por WhatsApp más adelante."),
         h("button", { type: "submit", hidden: !0 })
       );
       async function guardarFicha() {
@@ -1294,13 +1587,6 @@ legend { font-weight: 700; padding: 0 6px; }
 
   // diagrama-adicionales/js/vistas/historial.js
   var modo = "meses", efectivoSel = null, busqueda2 = "";
-  function etiquetaPuesto(puestoId) {
-    for (let o of estado.config.objetivos) {
-      let p = o.puestos.find((x) => x.id === puestoId);
-      if (p) return nombrePuesto(o, p);
-    }
-    return "(puesto eliminado)";
-  }
   function vistaHistorial(cont) {
     function render() {
       let pestanas = h(
@@ -1354,24 +1640,35 @@ legend { font-weight: 700; padding: 0 6px; }
       pintar();
       let detalle = null;
       if (efectivoSel) {
-        let e = estado.efectivos.find((x) => x.id === efectivoSel), registros = [];
-        for (let [, dm] of Object.entries(estado.meses))
-          for (let [clave, tramos] of Object.entries(dm.asig || {})) {
-            let [fecha, puestoId] = clave.split("|");
-            for (let t of tramos)
-              t.efectivoId === efectivoSel && registros.push({ fecha, puesto: etiquetaPuesto(puestoId) + (tramos.length > 1 ? ` (${t.desde} a ${t.hasta})` : "") });
-          }
-        registros.sort((a, b) => b.fecha.localeCompare(a.fecha)), detalle = h(
+        let e = estado.efectivos.find((x) => x.id === efectivoSel), meses2 = Object.keys(estado.meses).filter((k) => /^\d{4}-\d{2}$/.test(k)).sort().reverse(), bloques = [], total = 0;
+        for (let km of meses2) {
+          let a = Number(km.slice(0, 4)), m = Number(km.slice(5, 7)), fechas = fechasPorEfectivo(estado.config, estado.meses[km], a, m).get(efectivoSel);
+          if (!fechas?.length) continue;
+          total += fechas.length;
+          let env = estadoEnvio(km, efectivoSel, fechas), chip = env.estado === "enviado" ? h("span", { class: "chip ok" }, `Enviado ${fmtDMA(env.fecha.slice(0, 10)).slice(0, 5)}`) : h("span", { class: "chip falta" }, env.estado === "cambio" ? "Cambió: reenviar" : "Sin enviar");
+          bloques.push(h(
+            "div",
+            { class: "bloque-mes" },
+            h("div", { class: "item-envio-fila" }, h("strong", null, `${nombreMes(a, m)} · ${fechas.length}`), chip),
+            h("ul", { class: "lista-simple" }, fechas.map((f) => h(
+              "li",
+              null,
+              h("span", null, `${fmtDMA(f.fecha)} ${DIAS_LARGO[diaSemana(f.fecha)]}`),
+              h("strong", null, f.texto)
+            ))),
+            h("button", {
+              class: `btn ${env.estado === "enviado" ? "" : "whatsapp"} ancho`,
+              type: "button",
+              onclick: () => abrirMensajeEfectivo(a, m, efectivoSel, render)
+            }, env.estado === "enviado" ? `Volver a enviar ${nombreMes(a, m).split(" ")[0].toLowerCase()}` : `Enviarle sus fechas de ${nombreMes(a, m).split(" ")[0].toLowerCase()}`)
+          ));
+        }
+        detalle = h(
           "section",
           { class: "tarjeta" },
           h("h3", null, nombreConJerarquia(e)),
-          h("p", { class: "ayuda" }, `${registros.length} adicionales registrados`),
-          registros.length ? h("ul", { class: "lista-simple" }, registros.map((r) => h(
-            "li",
-            null,
-            h("span", null, `${fmtDMA(r.fecha)} ${DIAS_LARGO[diaSemana(r.fecha)]}`),
-            h("strong", null, r.puesto)
-          ))) : null
+          h("p", { class: "ayuda" }, `${total} adicionales registrados${e?.telefono ? "" : " · sin teléfono cargado"}`),
+          bloques.length ? bloques : null
         );
       }
       return h("div", null, detalle, buscador, lista);
@@ -1389,6 +1686,7 @@ legend { font-weight: 700; padding: 0 6px; }
         seccionRotacion(),
         seccionObjetivos(),
         seccionFeriados(),
+        seccionMensaje(),
         seccionRespaldo(),
         seccionApariencia()
       );
@@ -1635,17 +1933,49 @@ legend { font-weight: 700; padding: 0 6px; }
         ].filter(Boolean)
       });
     }
+    function seccionMensaje() {
+      let area = h("textarea", { class: "entrada", rows: "4" });
+      return area.value = estado.config.plantillaEnvio || "", h(
+        "section",
+        { class: "tarjeta" },
+        h("h3", null, "Mensaje a los efectivos"),
+        h("p", { class: "ayuda" }, 'Texto base para "Enviar a cada efectivo". {nombre} = su nombre, {mes} = el mes, {lista} = sus fechas, {cantidad} = cuántas son.'),
+        area,
+        h(
+          "div",
+          { class: "fila-botones" },
+          h("button", {
+            class: "btn primario",
+            type: "button",
+            onclick: async () => {
+              if (!area.value.includes("{lista}")) {
+                aviso("El texto tiene que incluir {lista}", "error");
+                return;
+              }
+              estado.config.plantillaEnvio = area.value, await guardar("config"), aviso("Mensaje guardado");
+            }
+          }, "Guardar"),
+          h("button", {
+            class: "btn",
+            type: "button",
+            onclick: () => {
+              area.value = configInicial().plantillaEnvio;
+            }
+          }, "Volver al original")
+        )
+      );
+    }
     function seccionRespaldo() {
-      async function recuperarDesdeTexto(texto) {
+      async function recuperarDesdeTexto(texto2) {
         let obj;
         try {
-          obj = validarRespaldo(JSON.parse(texto));
+          obj = validarRespaldo(JSON.parse(texto2));
         } catch (err) {
           aviso(err instanceof SyntaxError ? "El respaldo no se puede leer." : err.message, "error");
           return;
         }
-        let meses = Object.keys(obj.meses).length;
-        await confirmar(`Se reemplazan TODOS los datos actuales por los del respaldo (${obj.efectivos.length} efectivos, ${meses} meses, creado el ${fmtDMA(obj.creado.slice(0, 10))}).`, { si: "Sí, recuperar" }) && (await restaurar(obj), aviso("Respaldo recuperado"), render());
+        let r = resumenRespaldo(obj), creado = typeof obj.creado == "string" && /^\d{4}-\d{2}-\d{2}/.test(obj.creado) ? `, creado el ${fmtDMA(obj.creado.slice(0, 10))}` : "", planes = r.version >= 2 ? `, ${r.planificaciones} planificaciones` : "";
+        await confirmar(`Se reemplazan TODOS los datos actuales por los del respaldo (${r.efectivos} efectivos, ${r.meses} meses${planes}${creado}).`, { si: "Sí, recuperar" }) && (await restaurar(obj), aviso("Respaldo recuperado"), render());
       }
       let archivo = h("input", { type: "file", accept: ".json,application/json,text/plain", hidden: !0 });
       archivo.addEventListener("change", async () => {
@@ -1696,7 +2026,7 @@ legend { font-weight: 700; padding: 0 6px; }
       );
     }
     function seccionApariencia() {
-      let actual2 = document.documentElement.dataset.tema || "noche", opcion = (valor, texto) => h("button", {
+      let actual2 = document.documentElement.dataset.tema || "noche", opcion = (valor, texto2) => h("button", {
         type: "button",
         class: `pestana${actual2 === valor ? " activa" : ""}`,
         onclick: () => {
@@ -1707,7 +2037,7 @@ legend { font-weight: 700; padding: 0 6px; }
           }
           render();
         }
-      }, texto);
+      }, texto2);
       return h(
         "section",
         { class: "tarjeta" },
@@ -1759,12 +2089,21 @@ legend { font-weight: 700; padding: 0 6px; }
       await navigator.storage?.persist?.();
     } catch {
     }
-    (enMarco || enMemoria()) && raiz.insertBefore(h(
+    if ((enMarco || enMemoria()) && raiz.insertBefore(h(
       "div",
       { class: "banda-aviso", role: "note" },
       enMemoria() ? "Vista de prueba: este navegador no deja guardar. Lo que cargues se pierde al cerrar." : 'Vista de prueba: los datos pueden borrarse. Hacé "Copiar copia" en Ajustes para no perderlos.'
-    ), principal), nav.irA("planilla"), "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost") && navigator.serviceWorker.register("sw.js").catch(() => {
-    });
+    ), principal), nav.irA("planilla"), "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      let habiaVersion = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        !habiaVersion || document.querySelector(".banda-nueva") || raiz.insertBefore(h("button", {
+          type: "button",
+          class: "banda-aviso banda-nueva",
+          onclick: () => location.reload()
+        }, "Hay una versión nueva de la app. Tocá acá para actualizar."), principal);
+      }), navigator.serviceWorker.register("sw.js").then((reg) => reg.update()).catch(() => {
+      });
+    }
   }
   iniciar();
 })();

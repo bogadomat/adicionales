@@ -99,6 +99,7 @@ main {
 .cabecera-vista { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 12px; }
 .cabecera-vista h2 { margin: 0; font-size: 1.5rem; }
 
+.banda-aviso.banda-nueva { display: block; width: 100%; border: 0; text-align: left; cursor: pointer; background: #4ade80; color: #06240f; border-bottom: 1px solid #4ade80; }
 .banda-aviso { background: var(--falta-fondo); color: var(--falta); border-bottom: 1px solid var(--falta); padding: 8px 16px; font-weight: 600; font-size: .92rem; }
 
 /* ---------- Botones y campos ---------- */
@@ -245,6 +246,12 @@ legend { font-weight: 700; padding: 0 6px; }
 .tramo { border: 1px solid var(--borde); border-radius: 12px; padding: 10px; }
 .tramo-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 
+.bloque-mes { border-top: 1px solid var(--borde); padding-top: 10px; margin-top: 10px; }
+.bloque-mes .lista-simple li strong { text-align: right; font-size: .95rem; }
+.item-envio-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; }
+.btn.whatsapp { background: #25d366; border-color: #25d366; color: #06240f; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 800; }
+textarea.entrada { resize: vertical; line-height: 1.45; }
+
 /* ---------- Modales ---------- */
 
 #capa-modal:empty { display: none; }
@@ -337,6 +344,9 @@ legend { font-weight: 700; padding: 0 6px; }
       mostrarFinde: !0,
       dependencia: "",
       // nombre que va en el encabezado de la planilla impresa
+      plantillaEnvio: `Hola {nombre}, estos son tus adicionales de {mes}:
+{lista}
+Cualquier cambio, avisame.`,
       objetivos: [
         {
           id: "casa",
@@ -383,8 +393,20 @@ legend { font-weight: 700; padding: 0 6px; }
   var nombrePuesto = (o, p) => [o.nombre, p.nombre].filter(Boolean).join(" ");
 
   // diagrama-adicionales/js/core/fechas.js
-  var DIAS_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-  var dos = (n) => String(n).padStart(2, "0");
+  var DIAS_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"], DIAS_CORTO = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MESES = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre"
+  ], dos = (n) => String(n).padStart(2, "0");
   function aMs(iso) {
     let [a, m, d] = iso.split("-").map(Number);
     return Date.UTC(a, m - 1, d);
@@ -457,6 +479,222 @@ legend { font-weight: 700; padding: 0 6px; }
     return { total, cubiertos, pendientes: total - cubiertos };
   }
 
+  // diagrama-adicionales/js/core/planificacion.js
+  var ESTADOS_OFERTA = ["pendiente", "aceptada", "rechazada", "cancelada"], MODOS_OFRECIMIENTO = ["simultanea", "secuencial"], RE_MES = /^\d{4}-\d{2}$/, RE_CLAVE = /^(\d{4}-\d{2}-\d{2})\|(.+)$/, RE_HORA = /^\d{2}:\d{2}$/, esObjeto = (v) => v !== null && typeof v == "object" && !Array.isArray(v), texto = (v, porDefecto = "") => typeof v == "string" ? v : typeof v == "number" ? String(v) : porDefecto, fechaHora = (v) => typeof v == "string" && v ? v : null;
+  function nuevoId(prefijo = "id") {
+    let r = globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    return `${prefijo}-${r}`;
+  }
+  var esClaveMes = (k) => typeof k == "string" && RE_MES.test(k);
+  function planificacionVacia(mes) {
+    return { formato: 1, mes, puestos: {} };
+  }
+  function normalizarCopia(c) {
+    if (!esObjeto(c)) return null;
+    let res2 = { ...c };
+    for (let k of Object.keys(res2)) typeof res2[k] != "string" && delete res2[k];
+    return Object.keys(res2).length ? res2 : null;
+  }
+  function normalizarOferta(o, i = 0) {
+    if (!esObjeto(o)) return null;
+    let estado2 = ESTADOS_OFERTA.includes(o.estado) ? o.estado : "pendiente", orden = Number.isFinite(Number(o.orden)) && Number(o.orden) > 0 ? Number(o.orden) : i + 1;
+    return {
+      ...o,
+      id: texto(o.id) || nuevoId("oferta"),
+      efectivoId: texto(o.efectivoId),
+      estado: estado2,
+      orden,
+      creada: fechaHora(o.creada),
+      respondida: fechaHora(o.respondida),
+      observacion: texto(o.observacion),
+      copia: normalizarCopia(o.copia),
+      incorporada: esObjeto(o.incorporada) ? { ...o.incorporada } : null
+    };
+  }
+  function normalizarTramo(t, i = 0, modoHeredado = "simultanea") {
+    if (!esObjeto(t)) return null;
+    let ofertas = Array.isArray(t.ofertas) ? t.ofertas.map((o, j) => normalizarOferta(o, j)).filter(Boolean) : [];
+    return {
+      ...t,
+      id: texto(t.id) || `tramo-${i + 1}`,
+      desde: RE_HORA.test(t.desde) ? t.desde : "",
+      hasta: RE_HORA.test(t.hasta) ? t.hasta : "",
+      modo: MODOS_OFRECIMIENTO.includes(t.modo) ? t.modo : modoHeredado,
+      ofertas
+    };
+  }
+  function normalizarPuestoPlan(clave, p) {
+    let m = RE_CLAVE.exec(clave);
+    if (!m || !esObjeto(p)) return null;
+    let modoPuesto = MODOS_OFRECIMIENTO.includes(p.modo) ? p.modo : "simultanea", tramosCrudos = Array.isArray(p.tramos) ? p.tramos : [];
+    !tramosCrudos.length && Array.isArray(p.ofertas) && p.ofertas.length && (tramosCrudos = [{ id: "tramo-1", desde: texto(p.desde), hasta: texto(p.hasta), ofertas: p.ofertas }]);
+    let tramos = tramosCrudos.map((t, i) => normalizarTramo(t, i, modoPuesto)).filter(Boolean), vistos = /* @__PURE__ */ new Set();
+    tramos.forEach((t, i) => {
+      vistos.has(t.id) && (t.id = `tramo-${i + 1}-${nuevoId("x").slice(-6)}`), vistos.add(t.id);
+    });
+    let res2 = {
+      ...p,
+      fecha: m[1],
+      puestoId: m[2],
+      copia: normalizarCopia(p.copia),
+      tramos,
+      creado: fechaHora(p.creado),
+      modificado: fechaHora(p.modificado)
+    };
+    return delete res2.ofertas, res2;
+  }
+  function normalizarPlanificacion(crudo, claveMes2) {
+    let mes = esClaveMes(claveMes2) ? claveMes2 : esObjeto(crudo) && esClaveMes(crudo.mes) ? crudo.mes : "";
+    if (!esObjeto(crudo)) return planificacionVacia(mes);
+    let puestos = {};
+    if (esObjeto(crudo.puestos))
+      for (let [clave, p] of Object.entries(crudo.puestos)) {
+        let n = normalizarPuestoPlan(clave, p);
+        n && (puestos[clave] = n);
+      }
+    return { ...crudo, formato: 1, mes, puestos };
+  }
+  function copiaEfectivo(e) {
+    return e ? {
+      jerarquia: texto(e.jerarquia),
+      apellido: texto(e.apellido),
+      nombre: texto(e.nombre),
+      dependencia: texto(e.dependencia),
+      telefono: texto(e.telefono)
+    } : null;
+  }
+  function copiaPuesto(objetivo, puesto) {
+    return {
+      objetivo: texto(objetivo?.nombre),
+      puesto: texto(puesto?.nombre),
+      etiqueta: [objetivo?.nombre, puesto?.nombre].filter(Boolean).join(" "),
+      ingreso: texto(puesto?.ingreso)
+    };
+  }
+  function asegurarPuesto(plan, fecha, objetivo, puesto, ahora = (/* @__PURE__ */ new Date()).toISOString()) {
+    let clave = `${fecha}|${puesto.id}`;
+    return plan.puestos[clave] || (plan.puestos[clave] = {
+      fecha,
+      puestoId: puesto.id,
+      copia: copiaPuesto(objetivo, puesto),
+      tramos: [],
+      creado: ahora,
+      modificado: ahora
+    }), plan.puestos[clave];
+  }
+  function agregarTramo(registro, { desde = "", hasta = "", modo = "simultanea" } = {}, ahora = (/* @__PURE__ */ new Date()).toISOString()) {
+    let tramo = normalizarTramo({ id: nuevoId("tramo"), desde, hasta, modo, ofertas: [] }, registro.tramos.length);
+    return registro.tramos.push(tramo), registro.modificado = ahora, tramo;
+  }
+  function agregarOferta(tramo, efectivo, { observacion = "" } = {}, ahora = (/* @__PURE__ */ new Date()).toISOString()) {
+    let existente = tramo.ofertas.find((o) => o.efectivoId === efectivo.id && o.estado !== "cancelada");
+    if (existente) return existente;
+    let orden = tramo.ofertas.reduce((m, o) => Math.max(m, o.orden), 0) + 1, oferta = normalizarOferta({
+      id: nuevoId("oferta"),
+      efectivoId: efectivo.id,
+      estado: "pendiente",
+      orden,
+      creada: ahora,
+      respondida: null,
+      observacion,
+      copia: copiaEfectivo(efectivo)
+    });
+    return tramo.ofertas.push(oferta), oferta;
+  }
+  function cambiarEstadoOferta(oferta, estado2, ahora = (/* @__PURE__ */ new Date()).toISOString()) {
+    if (!ESTADOS_OFERTA.includes(estado2)) throw new Error(`Estado inválido: ${estado2}`);
+    return oferta.estado = estado2, oferta.respondida = estado2 === "pendiente" ? null : ahora, oferta;
+  }
+  function ofertaHabilitada(tramo, oferta) {
+    return tramo.modo !== "secuencial" ? !0 : tramo.ofertas.filter((o) => o.orden < oferta.orden).every((o) => o.estado === "rechazada" || o.estado === "cancelada");
+  }
+  var aceptadasDelTramo = (tramo) => tramo.ofertas.filter((o) => o.estado === "aceptada");
+  function ofertasDeEfectivo(planificaciones, efectivoId) {
+    let res2 = [];
+    for (let plan of Object.values(planificaciones || {}))
+      for (let [clave, reg] of Object.entries(plan.puestos || {}))
+        for (let tramo of reg.tramos)
+          for (let oferta of tramo.ofertas)
+            oferta.efectivoId === efectivoId && res2.push({ clave, fecha: reg.fecha, registro: reg, tramo, oferta });
+    return res2.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  }
+
+  // diagrama-adicionales/js/datos/repo.js
+  var estado = {
+    config: configInicial(),
+    efectivos: [],
+    meses: {},
+    // 'AAAA-MM' -> { asig: { 'fecha|puesto': [{ efectivoId, desde?, hasta? }] }, obs: { 'fecha|puesto': 'texto' } }
+    planificaciones: {},
+    // 'AAAA-MM' -> ver core/planificacion.js
+    envios: {}
+    // 'AAAA-MM' -> { idEfectivo: { enviado: ISO, cantidad, huella } }
+  };
+  var FIRMA = "administrador-adicionales", VERSION_RESPALDO = 2;
+  function validarRespaldo(obj) {
+    if (!obj || typeof obj != "object" || obj.app !== FIRMA) throw new Error("El archivo no es un respaldo de esta app.");
+    let version = obj.version == null ? 1 : Number(obj.version);
+    if (!Number.isInteger(version) || version < 1) throw new Error("El respaldo tiene una versión inválida.");
+    if (version > VERSION_RESPALDO)
+      throw new Error("El respaldo fue creado con una versión más nueva de la app. Actualizá la app y volvé a intentar.");
+    let esObj = (v) => v !== null && typeof v == "object" && !Array.isArray(v);
+    if (!Array.isArray(obj.efectivos) || !esObj(obj.meses) || !esObj(obj.config))
+      throw new Error("El respaldo está incompleto o dañado.");
+    let planificaciones = {}, envios = {};
+    if (version >= 2) {
+      if (obj.planificaciones != null && !esObj(obj.planificaciones)) throw new Error("Las planificaciones del respaldo están dañadas.");
+      planificaciones = obj.planificaciones || {}, envios = esObj(obj.envios) ? obj.envios : {};
+    }
+    return { ...obj, version, planificaciones, envios };
+  }
+
+  // diagrama-adicionales/js/core/envios.js
+  var PLANTILLA_ENVIO = `Hola {nombre}, estos son tus adicionales de {mes}:
+{lista}
+Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1);
+  function textoPuesto(p, tramo, varios) {
+    if (varios) return `${p.etiqueta.replace(/\s*\d{2} hs a \d{2} hs$/, "")} de ${tramo.desde} a ${tramo.hasta} hs`;
+    let m = /^(\d{2}) hs a (\d{2}) hs$/.exec((p.puesto.nombre || "").trim());
+    return m ? `${p.objetivo.nombre}, ${m[1]} a ${m[2]} hs` : /\bhs\b/.test(p.puesto.nombre || "") ? p.etiqueta : `${p.etiqueta}, ${p.puesto.ingreso} hs`;
+  }
+  function fechasPorEfectivo(config, datosMes, anio, mes) {
+    let res2 = /* @__PURE__ */ new Map();
+    for (let dia of armarMes(config, anio, mes, { incluirFinde: !0 }))
+      for (let p of dia.puestos) {
+        if (p.cerrado) continue;
+        let tramos = datosMes?.asig?.[p.clave] || [];
+        for (let t of tramos)
+          t.efectivoId && (res2.has(t.efectivoId) || res2.set(t.efectivoId, []), res2.get(t.efectivoId).push({ fecha: dia.fecha, texto: textoPuesto(p, t, tramos.length > 1) }));
+      }
+    for (let lista of res2.values()) lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    return res2;
+  }
+  var lineaFecha = (f) => `• ${mayus(DIAS_CORTO[diaSemana(f.fecha)])} ${fmtDM(f.fecha)}: ${f.texto}`;
+  function armarMensaje(efectivo, fechas, anio, mes, plantilla = PLANTILLA_ENVIO) {
+    let nombre = (efectivo?.nombre || efectivo?.apellido || "").trim();
+    return (plantilla || PLANTILLA_ENVIO).replaceAll("{nombre}", nombre).replaceAll("{mes}", `${MESES[mes - 1]} ${anio}`).replaceAll("{lista}", fechas.map(lineaFecha).join(`
+`)).replaceAll("{cantidad}", String(fechas.length));
+  }
+  function huella(fechas) {
+    let s = fechas.map((f) => `${f.fecha}|${f.texto}`).join(`
+`), h = 5381;
+    for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function telefonoWhatsApp(tel) {
+    let d = String(tel || "").replace(/\D/g, "");
+    if (!d) return null;
+    if (d.startsWith("00") && (d = d.slice(2)), d.startsWith("54") && (d = d.slice(2), d.startsWith("9") && (d = d.slice(1))), d.startsWith("0") && (d = d.slice(1)), d.length === 12) {
+      let posiciones = d.startsWith("11") ? [2] : [3, 4, 2];
+      for (let i of posiciones)
+        if (d.slice(i, i + 2) === "15") {
+          d = d.slice(0, i) + d.slice(i + 2);
+          break;
+        }
+    }
+    return d.length === 10 ? `549${d}` : null;
+  }
+
   // diagrama-adicionales/js/pruebas.js
   var igual = (a, b) => JSON.stringify(a) === JSON.stringify(b), dd = (lista) => lista.map((f) => f.slice(8));
   function correrPruebas() {
@@ -498,7 +736,69 @@ legend { font-weight: 700; padding: 0 6px; }
       f03.puestos.filter((p) => p.cerrado).length === 4 && !f03.puestos.find((p) => p.objetivo.id === "anses").cerrado
     );
     let dm = { asig: { "2026-12-03|casa-dia": [{ efectivoId: "a" }], "2026-12-03|casa-noche": [{ efectivoId: "b", desde: "19:00", hasta: "23:00" }, { efectivoId: "", desde: "23:00", hasta: "07:00" }] }, obs: {} }, r = resumen(armarMes(cfg, 2026, 12), dm);
-    return t("Contador: turno dividido con un tramo vacío cuenta como pendiente", r.cubiertos === 1, `${r.cubiertos} de ${r.total}`), res2;
+    t("Contador: turno dividido con un tramo vacío cuenta como pendiente", r.cubiertos === 1, `${r.cubiertos} de ${r.total}`);
+    let vacia = normalizarPlanificacion(void 0, "2026-12");
+    t("Planificación inexistente → vacía y válida", vacia.mes === "2026-12" && igual(vacia.puestos, {}));
+    let basura = normalizarPlanificacion({ puestos: { malo: 1, "2026-12-03|x": "texto", "2026-12-03|nacion-largo": { tramos: "no" } } }, "2026-12");
+    t(
+      "Datos inválidos no rompen: se descartan solo los registros inservibles",
+      Object.keys(basura.puestos).length === 1 && igual(basura.puestos["2026-12-03|nacion-largo"].tramos, [])
+    );
+    let vieja = normalizarPlanificacion({
+      mes: "2026-12",
+      extraFuturo: "x",
+      puestos: { "2026-12-05|provincia-largo": { modo: "secuencial", ofertas: [{ efectivoId: "e1", estado: "raro" }, null, { efectivoId: "e2", estado: "aceptada", propiedadNueva: 7 }] } }
+    }, "2026-12"), tv = vieja.puestos["2026-12-05|provincia-largo"].tramos[0];
+    t(
+      "Registro antiguo (ofertas sin tramo) se migra sin perder ofertas",
+      tv && tv.modo === "secuencial" && tv.ofertas.length === 2 && tv.ofertas[0].estado === "pendiente" && tv.ofertas[1].estado === "aceptada"
+    ), t("Propiedades desconocidas se conservan", vieja.extraFuturo === "x" && tv.ofertas[1].propiedadNueva === 7);
+    let otroMes = normalizarPlanificacion({ puestos: { "2026-11-30|casa-dia": { tramos: [] } } }, "2026-12");
+    t("Un puesto con fecha de otro mes no se pierde al normalizar", !!otroMes.puestos["2026-11-30|casa-dia"]);
+    let plan = normalizarPlanificacion(null, "2026-12"), obj = cfg.objetivos.find((o) => o.id === "provincia"), reg = asegurarPuesto(plan, "2026-12-03", obj, obj.puestos[0], "2026-11-30T10:00:00Z"), tramo = agregarTramo(reg, { desde: "07:00", hasta: "15:00", modo: "secuencial" }), e1 = { id: "e1", jerarquia: "Sgto.", apellido: "EJEMPLO", nombre: "Ana", dependencia: "Dep A", telefono: "" }, e2 = { id: "e2", jerarquia: "Ofl.", apellido: "PRUEBA", nombre: "Juan", dependencia: "Dep B", telefono: "221" }, o1 = agregarOferta(tramo, e1), o2 = agregarOferta(tramo, e2);
+    t("No duplica ofertas al mismo efectivo", agregarOferta(tramo, e1) === o1 && tramo.ofertas.length === 2), t("Secuencial: la segunda espera a que la primera rechace", !ofertaHabilitada(tramo, o2)), cambiarEstadoOferta(o1, "rechazada"), t("Secuencial: tras el rechazo se habilita la siguiente", ofertaHabilitada(tramo, o2) && o1.respondida), cambiarEstadoOferta(o2, "aceptada"), t(
+      "Copia del nombre del efectivo y del puesto guardada en la oferta",
+      o2.copia.apellido === "PRUEBA" && reg.copia.etiqueta === "Bco. Provincia Largo"
+    ), t("Aceptadas del tramo (para detectar conflictos en simultánea)", aceptadasDelTramo(tramo).length === 1), t("Vista por efectivo usa los mismos datos", ofertasDeEfectivo({ "2026-12": plan }, "e2")[0]?.oferta === o2);
+    let ida = normalizarPlanificacion(JSON.parse(JSON.stringify(plan)), "2026-12");
+    t("Normalizar una planificación válida no cambia nada", igual(ida, plan));
+    let v1 = { app: "administrador-adicionales", version: 1, creado: "2026-11-29T00:00:00Z", config: cfg, efectivos: [e1], meses: { "2026-12": { asig: {}, obs: {} } } }, r1 = validarRespaldo(v1);
+    t("Respaldo v1 se acepta y planificaciones queda vacía", r1.version === 1 && igual(r1.planificaciones, {}) && r1.efectivos.length === 1);
+    let r2 = validarRespaldo({ ...v1, version: 2, planificaciones: { "2026-12": plan } });
+    t("Respaldo v2 trae las planificaciones", r2.planificaciones["2026-12"] === plan);
+    let rechazo = "";
+    try {
+      validarRespaldo({ ...v1, version: 3 });
+    } catch (e) {
+      rechazo = e.message;
+    }
+    t("Respaldo de una versión futura se rechaza sin tocar nada", /más nueva/.test(rechazo), rechazo);
+    let dmE = { asig: {
+      "2026-12-03|casa-dia": [{ efectivoId: "a" }],
+      "2026-12-15|nacion-largo": [{ efectivoId: "a" }],
+      "2026-12-06|casa-noche": [{ efectivoId: "a", desde: "19:00", hasta: "23:00" }, { efectivoId: "b", desde: "23:00", hasta: "07:00" }],
+      "2026-12-21|anses": [{ efectivoId: "b" }]
+    }, obs: {} }, pe = fechasPorEfectivo(cfg, dmE, 2026, 12);
+    t("Junta las fechas de cada efectivo, ordenadas", pe.get("a").map((x) => x.fecha.slice(8)).join(",") === "03,06,15" && pe.get("b").length === 2);
+    let msj = armarMensaje({ nombre: "Ana", apellido: "EJEMPLO" }, pe.get("a"), 2026, 12, cfg.plantillaEnvio);
+    t(
+      "Mensaje con sus fechas y horarios",
+      msj.includes("Hola Ana") && msj.includes("diciembre 2026") && msj.includes("• Jue 03/12: Casa de la Provincia, 07 a 19 hs") && msj.includes("• Dom 06/12: Casa de la Provincia de 19:00 a 23:00 hs") && msj.includes("• Mar 15/12: Bco. Nación Largo, 07:15 hs"),
+      msj
+    );
+    let cfgFer = { ...cfg, feriados: [{ id: "f", fecha: "2026-12-15", motivo: "x", cierran: ["nacion"] }] };
+    t("No incluye puestos cerrados por feriado", fechasPorEfectivo(cfgFer, dmE, 2026, 12).get("a").length === 2), t("La huella cambia si cambia la planilla", huella(pe.get("a")) !== huella(pe.get("b")));
+    let malos = [
+      ["221 15 555-1234", "5492215551234"],
+      ["0221 155551234", "5492215551234"],
+      ["+54 9 221 555 1234", "5492215551234"],
+      ["11 15 4444-5555", "5491144445555"],
+      ["2215551234", "5492215551234"],
+      ["2254 15 41-2345", "5492254412345"],
+      ["1234", null],
+      ["", null]
+    ].filter(([a, b]) => telefonoWhatsApp(a) !== b);
+    return t("Teléfonos argentinos a formato WhatsApp", !malos.length, malos.map(([a]) => `${a} → ${telefonoWhatsApp(a)}`).join("; ")), res2;
   }
 
   // diagrama-adicionales/_entrada_pruebas.js
