@@ -104,6 +104,7 @@ main {
 .cabecera-vista { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 12px; }
 .cabecera-vista h2 { margin: 0; font-size: 1.5rem; }
 
+.banda-aviso.banda-nueva { display: block; width: 100%; border: 0; text-align: left; cursor: pointer; background: #4ade80; color: #06240f; border-bottom: 1px solid #4ade80; }
 .banda-aviso { background: var(--falta-fondo); color: var(--falta); border-bottom: 1px solid var(--falta); padding: 8px 16px; font-weight: 600; font-size: .92rem; }
 
 /* ---------- Botones y campos ---------- */
@@ -2088,7 +2089,7 @@ Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1)
       await navigator.storage?.persist?.();
     } catch {
     }
-    raiz.insertBefore(h(
+    if (raiz.insertBefore(h(
       "div",
       { class: "banda-aviso", role: "note", style: "background:#ffd23f;color:#111;border-color:#ffd23f" },
       "VERSIÓN DE PRUEBA · datos separados de tu app real"
@@ -2096,8 +2097,17 @@ Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1)
       "div",
       { class: "banda-aviso", role: "note" },
       enMemoria() ? "Vista de prueba: este navegador no deja guardar. Lo que cargues se pierde al cerrar." : 'Vista de prueba: los datos pueden borrarse. Hacé "Copiar copia" en Ajustes para no perderlos.'
-    ), principal), nav.irA("planilla"), "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost") && navigator.serviceWorker.register("sw.js").catch(() => {
-    });
+    ), principal), nav.irA("planilla"), "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      let habiaVersion = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        !habiaVersion || document.querySelector(".banda-nueva") || raiz.insertBefore(h("button", {
+          type: "button",
+          class: "banda-aviso banda-nueva",
+          onclick: () => location.reload()
+        }, "Hay una versión nueva de la app. Tocá acá para actualizar."), principal);
+      }), navigator.serviceWorker.register("sw.js").then((reg) => reg.update()).catch(() => {
+      });
+    }
   }
   iniciar();
 })();
