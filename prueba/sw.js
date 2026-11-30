@@ -1,7 +1,7 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // Al publicar una versión nueva, cambiá el número de VERSION.
 const PREFIJO = 'adicionales-prueba-v';
-const VERSION = `${PREFIJO}5`;
+const VERSION = `${PREFIJO}6`;
 
 const ARCHIVOS = [
   './',
@@ -24,16 +24,45 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Rutas dentro de esta app que pertenecen a OTRA app del mismo sitio (no se tocan).
+const EXCLUIR = ['prueba/'];
+
+function conTiempo(promesa, ms) {
+  return new Promise((resolver, rechazar) => {
+    const t = setTimeout(() => rechazar(new Error('tiempo')), ms);
+    promesa.then((v) => { clearTimeout(t); resolver(v); }, (e) => { clearTimeout(t); rechazar(e); });
+  });
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((enCache) => enCache || fetch(req).then((resp) => {
-      if (resp.ok) {
-        const copia = resp.clone();
-        caches.open(VERSION).then((c) => c.put(req, copia));
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  const base = new URL(self.registration.scope).pathname;
+  if (!url.pathname.startsWith(base)) return;
+  if (EXCLUIR.some((x) => url.pathname.startsWith(base + x))) return;
+
+  e.respondWith((async () => {
+    // Solo la caché PROPIA de esta app (nunca la de otra app del mismo sitio).
+    const cache = await caches.open(VERSION);
+    if (req.mode === 'navigate') {
+      // La página: primero internet (hasta 4 s) para tener siempre la última versión; sin señal, la guardada.
+      try {
+        const resp = await conTiempo(fetch(req, { cache: 'no-cache' }), 4000);
+        if (resp.ok) await cache.put(req, resp.clone());
+        return resp;
+      } catch {
+        return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('index.html')) || Response.error();
       }
+    }
+    const guardado = await cache.match(req, { ignoreSearch: true });
+    if (guardado) return guardado;
+    try {
+      const resp = await fetch(req);
+      if (resp.ok) await cache.put(req, resp.clone());
       return resp;
-    }).catch(() => (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))),
-  );
+    } catch {
+      return Response.error();
+    }
+  })());
 });
