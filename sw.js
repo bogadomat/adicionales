@@ -1,7 +1,7 @@
 // Guarda la app en el teléfono para que funcione sin internet.
 // Al publicar una versión nueva, cambiá el número de VERSION.
 const PREFIJO = 'adicionales-v';
-const VERSION = `${PREFIJO}6`;
+const VERSION = `${PREFIJO}7`;
 
 const ARCHIVOS = [
   './',
