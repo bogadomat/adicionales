@@ -721,6 +721,53 @@ Cualquier cambio, avisame.`,
     }
   };
 
+  // src-prueba/js/historia.js
+  var pilaModales = [], pendientes = 0, cola = [], alVolver = () => {
+  };
+  function enEstable(fn) {
+    pendientes ? cola.push(fn) : fn();
+  }
+  function configurarHistoria({ volver }) {
+    alVolver = volver;
+  }
+  function empujarPantalla(pantalla) {
+    enEstable(() => history.pushState({ pantalla }, ""));
+  }
+  function reiniciarHistoria(pantalla) {
+    history.replaceState({ pantalla, raiz: !0 }, ""), history.pushState({ pantalla }, "");
+  }
+  function modalAbierto(cerrarSinHistoria) {
+    let entrada = { cerrar: cerrarSinHistoria, empujado: !1, cancelado: !1 };
+    return pilaModales.push(entrada), enEstable(() => {
+      entrada.cancelado || (history.pushState({ modal: !0 }, ""), entrada.empujado = !0);
+    }), entrada;
+  }
+  function modalCerrado(entrada) {
+    let i = pilaModales.lastIndexOf(entrada);
+    if (!(i < 0)) {
+      if (pilaModales.splice(i, 1), !entrada.empujado) {
+        entrada.cancelado = !0;
+        return;
+      }
+      pendientes++, history.back();
+    }
+  }
+  window.addEventListener("popstate", (e) => {
+    if (pendientes > 0) {
+      pendientes--, pendientes || cola.splice(0).forEach((f) => f());
+      return;
+    }
+    if (pilaModales.length) {
+      pilaModales.pop().cerrar();
+      return;
+    }
+    if (e.state?.modal) {
+      history.back();
+      return;
+    }
+    alVolver(e.state || {});
+  });
+
   // src-prueba/js/ui.js
   function h(tag, props, ...hijos) {
     let el = document.createElement(tag), valorDiferido;
@@ -753,8 +800,12 @@ Cualquier cambio, avisame.`,
     document.addEventListener("keydown", tecla), fondo.addEventListener("click", (e) => {
       e.target === fondo && cerrar();
     });
-    function cerrar() {
+    function cerrarSinHistoria() {
       cerrado || (cerrado = !0, fondo.remove(), document.removeEventListener("keydown", tecla), capa.children.length || document.body.classList.remove("con-modal"), alCerrar.forEach((f) => f()));
+    }
+    let entradaHistoria = modalAbierto(cerrarSinHistoria);
+    function cerrar() {
+      cerrado || (cerrarSinHistoria(), modalCerrado(entradaHistoria));
     }
     return foco && setTimeout(() => caja.querySelector("input:not([type=checkbox]),select,textarea")?.focus(), 50), { cerrar, alCerrar: (f) => alCerrar.push(f), caja };
   }
@@ -1116,10 +1167,10 @@ Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1)
         reemplazar(lista, h("p", { class: "vacio-lista" }, "Todavía no hay efectivos asignados en este mes."));
         return;
       }
-      let pendientes = items.filter(({ id, fechas }) => !envios[id] || envios[id].huella !== huella(fechas)).length;
+      let pendientes2 = items.filter(({ id, fechas }) => !envios[id] || envios[id].huella !== huella(fechas)).length;
       reemplazar(
         lista,
-        h("p", { class: "ayuda" }, pendientes ? `${items.length} efectivos con adicionales · faltan enviar ${pendientes}` : `${items.length} efectivos con adicionales · todos enviados`),
+        h("p", { class: "ayuda" }, pendientes2 ? `${items.length} efectivos con adicionales · faltan enviar ${pendientes2}` : `${items.length} efectivos con adicionales · todos enviados`),
         items.map(({ id, fechas, e }) => {
           let env = envios[id], chip;
           return env ? env.huella !== huella(fechas) ? chip = h("span", { class: "chip falta" }, "Cambió: reenviar") : chip = h("span", { class: "chip ok" }, `Enviado ${fmtDMA(env.enviado.slice(0, 10)).slice(0, 5)}`) : chip = h("span", { class: "chip falta" }, "Sin enviar"), h(
@@ -2069,9 +2120,26 @@ Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1)
       onclick: () => nav.irA(p.id)
     }, h("span", { class: "menu-icono", "aria-hidden": "true" }, p.icono), h("span", null, p.texto))));
   }
-  nav.irA = (id) => {
+  function mostrar(id) {
     actual = id, pintarMenu(), PANTALLAS.find((p) => p.id === id).vista(principal), window.scrollTo(0, 0);
+  }
+  nav.irA = (id) => {
+    id !== actual && empujarPantalla(id), mostrar(id);
   };
+  var ultimoAtrasEnInicio = 0;
+  configurarHistoria({
+    volver: (estado2) => {
+      if (estado2.raiz) {
+        if (Date.now() - ultimoAtrasEnInicio < 2500) {
+          history.back();
+          return;
+        }
+        ultimoAtrasEnInicio = Date.now(), aviso("Tocá atrás otra vez para salir"), history.pushState({ pantalla: actual }, "");
+        return;
+      }
+      estado2.pantalla && PANTALLAS.some((p) => p.id === estado2.pantalla) && mostrar(estado2.pantalla);
+    }
+  });
   async function iniciar() {
     reemplazar(
       raiz,
@@ -2097,7 +2165,7 @@ Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1)
       "div",
       { class: "banda-aviso", role: "note" },
       enMemoria() ? "Vista de prueba: este navegador no deja guardar. Lo que cargues se pierde al cerrar." : 'Vista de prueba: los datos pueden borrarse. Hacé "Copiar copia" en Ajustes para no perderlos.'
-    ), principal), nav.irA("planilla"), "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    ), principal), reiniciarHistoria("planilla"), mostrar("planilla"), "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
       let habiaVersion = !!navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         !habiaVersion || document.querySelector(".banda-nueva") || raiz.insertBefore(h("button", {
