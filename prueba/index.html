@@ -250,6 +250,10 @@ legend { font-weight: 700; padding: 0 6px; }
 .tramo { border: 1px solid var(--borde); border-radius: 12px; padding: 10px; }
 .tramo-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 
+.item-envio-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; }
+.btn.whatsapp { background: #25d366; border-color: #25d366; color: #06240f; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 800; }
+textarea.entrada { resize: vertical; line-height: 1.45; }
+
 /* ---------- Modales ---------- */
 
 #capa-modal:empty { display: none; }
@@ -393,6 +397,9 @@ legend { font-weight: 700; padding: 0 6px; }
       mostrarFinde: !0,
       dependencia: "",
       // nombre que va en el encabezado de la planilla impresa
+      plantillaEnvio: `Hola {nombre}, estos son tus adicionales de {mes}:
+{lista}
+Cualquier cambio, avisame.`,
       objetivos: [
         {
           id: "casa",
@@ -600,17 +607,19 @@ legend { font-weight: 700; padding: 0 6px; }
   }
 
   // src-prueba/js/datos/repo.js
-  var PREFIJO_MES = "mes:", PREFIJO_PLAN = "planificacion:", estado = {
+  var PREFIJO_MES = "mes:", PREFIJO_PLAN = "planificacion:", PREFIJO_ENVIO = "envios:", estado = {
     config: configInicial(),
     efectivos: [],
     meses: {},
     // 'AAAA-MM' -> { asig: { 'fecha|puesto': [{ efectivoId, desde?, hasta? }] }, obs: { 'fecha|puesto': 'texto' } }
-    planificaciones: {}
+    planificaciones: {},
     // 'AAAA-MM' -> ver core/planificacion.js
+    envios: {}
+    // 'AAAA-MM' -> { idEfectivo: { enviado: ISO, cantidad, huella } }
   };
   async function cargar() {
     let pares = await todos();
-    estado.config = configInicial(), estado.efectivos = [], estado.meses = {}, estado.planificaciones = {};
+    estado.config = configInicial(), estado.efectivos = [], estado.meses = {}, estado.planificaciones = {}, estado.envios = {};
     for (let [k, v] of pares)
       if (k === "config") estado.config = completarConfig(v);
       else if (k === "efectivos") estado.efectivos = Array.isArray(v) ? v : [];
@@ -618,8 +627,18 @@ legend { font-weight: 700; padding: 0 6px; }
       else if (k.startsWith(PREFIJO_PLAN)) {
         let km = k.slice(PREFIJO_PLAN.length);
         esClaveMes(km) && (estado.planificaciones[km] = normalizarPlanificacion(v, km));
+      } else if (k.startsWith(PREFIJO_ENVIO)) {
+        let km = k.slice(PREFIJO_ENVIO.length);
+        esClaveMes(km) && (estado.envios[km] = normalizarEnvios(v));
       }
     pares.length || await guardar("config");
+  }
+  function normalizarEnvios(v) {
+    let res = {};
+    if (v && typeof v == "object" && !Array.isArray(v))
+      for (let [id, e] of Object.entries(v))
+        e && typeof e == "object" && typeof e.enviado == "string" && (res[id] = { ...e });
+    return res;
   }
   function normalizarMes(v) {
     return { asig: v?.asig || {}, obs: v?.obs || {} };
@@ -630,6 +649,7 @@ legend { font-weight: 700; padding: 0 6px; }
     else if (nombre === "efectivos") valor = estado.efectivos;
     else if (nombre.startsWith(PREFIJO_MES)) valor = estado.meses[nombre.slice(PREFIJO_MES.length)];
     else if (nombre.startsWith(PREFIJO_PLAN)) valor = estado.planificaciones[nombre.slice(PREFIJO_PLAN.length)];
+    else if (nombre.startsWith(PREFIJO_ENVIO)) valor = estado.envios[nombre.slice(PREFIJO_ENVIO.length)];
     else throw new Error(`Clave desconocida: ${nombre}`);
     await escribir(nombre, valor);
   }
@@ -638,7 +658,11 @@ legend { font-weight: 700; padding: 0 6px; }
     return (_a = estado.meses)[claveMes2] || (_a[claveMes2] = { asig: {}, obs: {} }), estado.meses[claveMes2];
   }
   var guardarMes = (claveMes2) => guardar(`${PREFIJO_MES}${claveMes2}`);
-  var FIRMA = "administrador-adicionales", VERSION_RESPALDO = 2;
+  function datosEnvios(claveMes2) {
+    var _a;
+    return (_a = estado.envios)[claveMes2] || (_a[claveMes2] = {}), estado.envios[claveMes2];
+  }
+  var guardarEnvios = (claveMes2) => guardar(`${PREFIJO_ENVIO}${claveMes2}`), FIRMA = "administrador-adicionales", VERSION_RESPALDO = 2;
   function armarRespaldo() {
     return {
       app: FIRMA,
@@ -647,7 +671,8 @@ legend { font-weight: 700; padding: 0 6px; }
       config: estado.config,
       efectivos: estado.efectivos,
       meses: estado.meses,
-      planificaciones: estado.planificaciones
+      planificaciones: estado.planificaciones,
+      envios: estado.envios
     };
   }
   function validarRespaldo(obj) {
@@ -659,12 +684,12 @@ legend { font-weight: 700; padding: 0 6px; }
     let esObj = (v) => v !== null && typeof v == "object" && !Array.isArray(v);
     if (!Array.isArray(obj.efectivos) || !esObj(obj.meses) || !esObj(obj.config))
       throw new Error("El respaldo está incompleto o dañado.");
-    let planificaciones = {};
+    let planificaciones = {}, envios = {};
     if (version >= 2) {
       if (obj.planificaciones != null && !esObj(obj.planificaciones)) throw new Error("Las planificaciones del respaldo están dañadas.");
-      planificaciones = obj.planificaciones || {};
+      planificaciones = obj.planificaciones || {}, envios = esObj(obj.envios) ? obj.envios : {};
     }
-    return { ...obj, version, planificaciones };
+    return { ...obj, version, planificaciones, envios };
   }
   async function restaurar(obj) {
     let r = validarRespaldo(obj), pares = [["config", completarConfig(r.config)], ["efectivos", r.efectivos]];
@@ -672,6 +697,8 @@ legend { font-weight: 700; padding: 0 6px; }
       esClaveMes(k) && pares.push([`${PREFIJO_MES}${k}`, normalizarMes(v)]);
     for (let [k, v] of Object.entries(r.planificaciones))
       esClaveMes(k) && pares.push([`${PREFIJO_PLAN}${k}`, normalizarPlanificacion(v, k)]);
+    for (let [k, v] of Object.entries(r.envios))
+      esClaveMes(k) && pares.push([`${PREFIJO_ENVIO}${k}`, normalizarEnvios(v)]);
     await reemplazarTodo(pares), await cargar();
   }
   function resumenRespaldo(r) {
@@ -1021,6 +1048,156 @@ legend { font-weight: 700; padding: 0 6px; }
     });
   }
 
+  // src-prueba/js/core/envios.js
+  var PLANTILLA_ENVIO = `Hola {nombre}, estos son tus adicionales de {mes}:
+{lista}
+Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1);
+  function textoPuesto(p, tramo, varios) {
+    if (varios) return `${p.etiqueta.replace(/\s*\d{2} hs a \d{2} hs$/, "")} de ${tramo.desde} a ${tramo.hasta} hs`;
+    let m = /^(\d{2}) hs a (\d{2}) hs$/.exec((p.puesto.nombre || "").trim());
+    return m ? `${p.objetivo.nombre}, ${m[1]} a ${m[2]} hs` : /\bhs\b/.test(p.puesto.nombre || "") ? p.etiqueta : `${p.etiqueta}, ${p.puesto.ingreso} hs`;
+  }
+  function fechasPorEfectivo(config, datosMes2, anio, mes) {
+    let res = /* @__PURE__ */ new Map();
+    for (let dia of armarMes(config, anio, mes, { incluirFinde: !0 }))
+      for (let p of dia.puestos) {
+        if (p.cerrado) continue;
+        let tramos = datosMes2?.asig?.[p.clave] || [];
+        for (let t of tramos)
+          t.efectivoId && (res.has(t.efectivoId) || res.set(t.efectivoId, []), res.get(t.efectivoId).push({ fecha: dia.fecha, texto: textoPuesto(p, t, tramos.length > 1) }));
+      }
+    for (let lista of res.values()) lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    return res;
+  }
+  var lineaFecha = (f) => `• ${mayus(DIAS_CORTO[diaSemana(f.fecha)])} ${fmtDM(f.fecha)}: ${f.texto}`;
+  function armarMensaje(efectivo, fechas, anio, mes, plantilla = PLANTILLA_ENVIO) {
+    let nombre = (efectivo?.nombre || efectivo?.apellido || "").trim();
+    return (plantilla || PLANTILLA_ENVIO).replaceAll("{nombre}", nombre).replaceAll("{mes}", `${MESES[mes - 1]} ${anio}`).replaceAll("{lista}", fechas.map(lineaFecha).join(`
+`)).replaceAll("{cantidad}", String(fechas.length));
+  }
+  function huella(fechas) {
+    let s = fechas.map((f) => `${f.fecha}|${f.texto}`).join(`
+`), h2 = 5381;
+    for (let i = 0; i < s.length; i++) h2 = (h2 * 33 ^ s.charCodeAt(i)) >>> 0;
+    return h2.toString(36);
+  }
+  function telefonoWhatsApp(tel) {
+    let d = String(tel || "").replace(/\D/g, "");
+    if (!d) return null;
+    if (d.startsWith("00") && (d = d.slice(2)), d.startsWith("54") && (d = d.slice(2), d.startsWith("9") && (d = d.slice(1))), d.startsWith("0") && (d = d.slice(1)), d.length === 12) {
+      let posiciones = d.startsWith("11") ? [2] : [3, 4, 2];
+      for (let i of posiciones)
+        if (d.slice(i, i + 2) === "15") {
+          d = d.slice(0, i) + d.slice(i + 2);
+          break;
+        }
+    }
+    return d.length === 10 ? `549${d}` : null;
+  }
+  function enlaceWhatsApp(numero, texto2) {
+    let t = encodeURIComponent(texto2);
+    return numero ? `https://wa.me/${numero}?text=${t}` : `https://wa.me/?text=${t}`;
+  }
+  var mostrarNumero = (n) => n ? `+54 9 ${n.slice(3)}` : "";
+
+  // src-prueba/js/vistas/envios.js
+  function abrirEnvios(anio, mes) {
+    let km = claveMes(anio, mes), lista = h("div", { class: "lista" });
+    function pintar() {
+      let porEf = fechasPorEfectivo(estado.config, datosMes(km), anio, mes), envios = datosEnvios(km), items = [...porEf.entries()].map(([id, fechas]) => ({ id, fechas, e: estado.efectivos.find((x) => x.id === id) })).sort((a, b) => a.e && b.e ? porApellido(a.e, b.e) : a.e ? -1 : 1);
+      if (!items.length) {
+        reemplazar(lista, h("p", { class: "vacio-lista" }, "Todavía no hay efectivos asignados en este mes."));
+        return;
+      }
+      let pendientes = items.filter(({ id, fechas }) => !envios[id] || envios[id].huella !== huella(fechas)).length;
+      reemplazar(
+        lista,
+        h("p", { class: "ayuda" }, pendientes ? `${items.length} efectivos con adicionales · faltan enviar ${pendientes}` : `${items.length} efectivos con adicionales · todos enviados`),
+        items.map(({ id, fechas, e }) => {
+          let env = envios[id], chip;
+          return env ? env.huella !== huella(fechas) ? chip = h("span", { class: "chip falta" }, "Cambió: reenviar") : chip = h("span", { class: "chip ok" }, `Enviado ${fmtDMA(env.enviado.slice(0, 10)).slice(0, 5)}`) : chip = h("span", { class: "chip falta" }, "Sin enviar"), h(
+            "button",
+            { type: "button", class: "item item-envio", onclick: () => abrirMensaje(id, fechas, e) },
+            h("span", { class: "item-envio-fila" }, h("strong", null, nombreConJerarquia(e)), chip),
+            h("small", null, `${fechas.length} ${fechas.length === 1 ? "fecha" : "fechas"}${e?.telefono ? "" : " · sin teléfono"}`)
+          );
+        })
+      );
+    }
+    function abrirMensaje(id, fechas, e) {
+      let envios = datosEnvios(km), numero = telefonoWhatsApp(e?.telefono), texto2 = h("textarea", { class: "entrada", rows: String(Math.min(18, fechas.length * 2 + 5)) });
+      texto2.value = armarMensaje(e, fechas, anio, mes, estado.config.plantillaEnvio);
+      let marcar = async () => {
+        envios[id] = { enviado: (/* @__PURE__ */ new Date()).toISOString(), cantidad: fechas.length, huella: huella(fechas) }, await guardarEnvios(km), pintar();
+      }, enlace = h("a", {
+        class: "btn whatsapp",
+        href: enlaceWhatsApp(numero, texto2.value),
+        target: "_blank",
+        rel: "noopener",
+        onclick: () => {
+          setTimeout(async () => {
+            await marcar(), m2.cerrar(), aviso("Marcado como enviado");
+          }, 300);
+        }
+      }, "Abrir WhatsApp");
+      texto2.addEventListener("input", () => {
+        enlace.href = enlaceWhatsApp(numero, texto2.value);
+      });
+      let telInfo;
+      numero ? telInfo = h("p", { class: "ayuda" }, `Se abre el chat con ${mostrarNumero(numero)}.`) : e?.telefono ? telInfo = h("p", { class: "ayuda texto-falta" }, `No entiendo el teléfono "${e.telefono}". WhatsApp te va a pedir elegir el contacto. Corregilo en Efectivos (ej.: 221 15 555-1234).`) : telInfo = h("p", { class: "ayuda" }, "No tiene teléfono cargado: WhatsApp te va a pedir elegir el contacto. Podés cargarlo en Efectivos.");
+      let m2 = abrirModal({
+        titulo: nombreConJerarquia(e),
+        completo: !0,
+        foco: !1,
+        cuerpo: [
+          h("p", { class: "ayuda" }, `${fechas.length} ${fechas.length === 1 ? "adicional" : "adicionales"} en ${nombreMes(anio, mes)}:`),
+          h("ul", { class: "lista-simple" }, fechas.map((f) => h("li", null, h("span", null, lineaFecha(f).slice(2))))),
+          campo("Mensaje (lo podés corregir)", texto2),
+          telInfo,
+          envios[id] ? h("p", { class: "ayuda" }, `Último envío: ${fmtDMA(envios[id].enviado.slice(0, 10))}${envios[id].huella !== huella(fechas) ? " · la planilla cambió desde entonces" : ""}`) : null
+        ],
+        acciones: [
+          h("button", {
+            class: "btn",
+            type: "button",
+            onclick: async () => {
+              try {
+                await navigator.clipboard.writeText(texto2.value), aviso("Mensaje copiado");
+              } catch {
+                aviso("No se pudo copiar", "error");
+              }
+            }
+          }, "Copiar"),
+          envios[id] ? h("button", {
+            class: "btn",
+            type: "button",
+            onclick: async () => {
+              delete envios[id], await guardarEnvios(km), pintar(), m2.cerrar(), aviso("Marcado como no enviado");
+            }
+          }, "Marcar no enviado") : h("button", {
+            class: "btn",
+            type: "button",
+            onclick: async () => {
+              await marcar(), m2.cerrar(), aviso("Marcado como enviado");
+            }
+          }, "Marcar enviado"),
+          enlace
+        ]
+      });
+    }
+    let m = abrirModal({
+      titulo: `Enviar a cada efectivo · ${nombreMes(anio, mes)}`,
+      completo: !0,
+      foco: !1,
+      cuerpo: [
+        h("p", { class: "ayuda" }, "Cada uno recibe la lista de sus fechas de la planilla definitiva. Tocá un nombre para ver y enviar su mensaje."),
+        lista
+      ],
+      acciones: [h("button", { class: "btn", type: "button", onclick: () => m.cerrar() }, "Cerrar")]
+    });
+    pintar();
+  }
+
   // src-prueba/js/vistas/planilla.js
   var esHora = (s) => /^\d{2}:\d{2}$/.test(s || "");
   function vistaPlanilla(cont) {
@@ -1271,6 +1448,7 @@ legend { font-weight: 700; padding: 0 6px; }
           "div",
           { class: "barra-acciones" },
           interruptorFinde,
+          h("button", { class: "btn", type: "button", onclick: () => abrirEnvios(anio, mes) }, "Enviar a cada efectivo"),
           h("button", {
             class: "btn primario",
             type: "button",
@@ -1496,6 +1674,7 @@ legend { font-weight: 700; padding: 0 6px; }
         seccionRotacion(),
         seccionObjetivos(),
         seccionFeriados(),
+        seccionMensaje(),
         seccionRespaldo(),
         seccionApariencia()
       );
@@ -1741,6 +1920,38 @@ legend { font-weight: 700; padding: 0 6px; }
           }, "Guardar")
         ].filter(Boolean)
       });
+    }
+    function seccionMensaje() {
+      let area = h("textarea", { class: "entrada", rows: "4" });
+      return area.value = estado.config.plantillaEnvio || "", h(
+        "section",
+        { class: "tarjeta" },
+        h("h3", null, "Mensaje a los efectivos"),
+        h("p", { class: "ayuda" }, 'Texto base para "Enviar a cada efectivo". {nombre} = su nombre, {mes} = el mes, {lista} = sus fechas, {cantidad} = cuántas son.'),
+        area,
+        h(
+          "div",
+          { class: "fila-botones" },
+          h("button", {
+            class: "btn primario",
+            type: "button",
+            onclick: async () => {
+              if (!area.value.includes("{lista}")) {
+                aviso("El texto tiene que incluir {lista}", "error");
+                return;
+              }
+              estado.config.plantillaEnvio = area.value, await guardar("config"), aviso("Mensaje guardado");
+            }
+          }, "Guardar"),
+          h("button", {
+            class: "btn",
+            type: "button",
+            onclick: () => {
+              area.value = configInicial().plantillaEnvio;
+            }
+          }, "Volver al original")
+        )
+      );
     }
     function seccionRespaldo() {
       async function recuperarDesdeTexto(texto2) {

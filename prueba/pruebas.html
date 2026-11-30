@@ -245,6 +245,10 @@ legend { font-weight: 700; padding: 0 6px; }
 .tramo { border: 1px solid var(--borde); border-radius: 12px; padding: 10px; }
 .tramo-cab { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 
+.item-envio-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; }
+.btn.whatsapp { background: #25d366; border-color: #25d366; color: #06240f; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-weight: 800; }
+textarea.entrada { resize: vertical; line-height: 1.45; }
+
 /* ---------- Modales ---------- */
 
 #capa-modal:empty { display: none; }
@@ -337,6 +341,9 @@ legend { font-weight: 700; padding: 0 6px; }
       mostrarFinde: !0,
       dependencia: "",
       // nombre que va en el encabezado de la planilla impresa
+      plantillaEnvio: `Hola {nombre}, estos son tus adicionales de {mes}:
+{lista}
+Cualquier cambio, avisame.`,
       objetivos: [
         {
           id: "casa",
@@ -383,8 +390,20 @@ legend { font-weight: 700; padding: 0 6px; }
   var nombrePuesto = (o, p) => [o.nombre, p.nombre].filter(Boolean).join(" ");
 
   // src-prueba/js/core/fechas.js
-  var DIAS_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-  var dos = (n) => String(n).padStart(2, "0");
+  var DIAS_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"], DIAS_CORTO = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MESES = [
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre"
+  ], dos = (n) => String(n).padStart(2, "0");
   function aMs(iso) {
     let [a, m, d] = iso.split("-").map(Number);
     return Date.UTC(a, m - 1, d);
@@ -603,8 +622,10 @@ legend { font-weight: 700; padding: 0 6px; }
     efectivos: [],
     meses: {},
     // 'AAAA-MM' -> { asig: { 'fecha|puesto': [{ efectivoId, desde?, hasta? }] }, obs: { 'fecha|puesto': 'texto' } }
-    planificaciones: {}
+    planificaciones: {},
     // 'AAAA-MM' -> ver core/planificacion.js
+    envios: {}
+    // 'AAAA-MM' -> { idEfectivo: { enviado: ISO, cantidad, huella } }
   };
   var FIRMA = "administrador-adicionales", VERSION_RESPALDO = 2;
   function validarRespaldo(obj) {
@@ -616,12 +637,59 @@ legend { font-weight: 700; padding: 0 6px; }
     let esObj = (v) => v !== null && typeof v == "object" && !Array.isArray(v);
     if (!Array.isArray(obj.efectivos) || !esObj(obj.meses) || !esObj(obj.config))
       throw new Error("El respaldo está incompleto o dañado.");
-    let planificaciones = {};
+    let planificaciones = {}, envios = {};
     if (version >= 2) {
       if (obj.planificaciones != null && !esObj(obj.planificaciones)) throw new Error("Las planificaciones del respaldo están dañadas.");
-      planificaciones = obj.planificaciones || {};
+      planificaciones = obj.planificaciones || {}, envios = esObj(obj.envios) ? obj.envios : {};
     }
-    return { ...obj, version, planificaciones };
+    return { ...obj, version, planificaciones, envios };
+  }
+
+  // src-prueba/js/core/envios.js
+  var PLANTILLA_ENVIO = `Hola {nombre}, estos son tus adicionales de {mes}:
+{lista}
+Cualquier cambio, avisame.`, mayus = (s) => s && s[0].toUpperCase() + s.slice(1);
+  function textoPuesto(p, tramo, varios) {
+    if (varios) return `${p.etiqueta.replace(/\s*\d{2} hs a \d{2} hs$/, "")} de ${tramo.desde} a ${tramo.hasta} hs`;
+    let m = /^(\d{2}) hs a (\d{2}) hs$/.exec((p.puesto.nombre || "").trim());
+    return m ? `${p.objetivo.nombre}, ${m[1]} a ${m[2]} hs` : /\bhs\b/.test(p.puesto.nombre || "") ? p.etiqueta : `${p.etiqueta}, ${p.puesto.ingreso} hs`;
+  }
+  function fechasPorEfectivo(config, datosMes, anio, mes) {
+    let res2 = /* @__PURE__ */ new Map();
+    for (let dia of armarMes(config, anio, mes, { incluirFinde: !0 }))
+      for (let p of dia.puestos) {
+        if (p.cerrado) continue;
+        let tramos = datosMes?.asig?.[p.clave] || [];
+        for (let t of tramos)
+          t.efectivoId && (res2.has(t.efectivoId) || res2.set(t.efectivoId, []), res2.get(t.efectivoId).push({ fecha: dia.fecha, texto: textoPuesto(p, t, tramos.length > 1) }));
+      }
+    for (let lista of res2.values()) lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    return res2;
+  }
+  var lineaFecha = (f) => `• ${mayus(DIAS_CORTO[diaSemana(f.fecha)])} ${fmtDM(f.fecha)}: ${f.texto}`;
+  function armarMensaje(efectivo, fechas, anio, mes, plantilla = PLANTILLA_ENVIO) {
+    let nombre = (efectivo?.nombre || efectivo?.apellido || "").trim();
+    return (plantilla || PLANTILLA_ENVIO).replaceAll("{nombre}", nombre).replaceAll("{mes}", `${MESES[mes - 1]} ${anio}`).replaceAll("{lista}", fechas.map(lineaFecha).join(`
+`)).replaceAll("{cantidad}", String(fechas.length));
+  }
+  function huella(fechas) {
+    let s = fechas.map((f) => `${f.fecha}|${f.texto}`).join(`
+`), h = 5381;
+    for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function telefonoWhatsApp(tel) {
+    let d = String(tel || "").replace(/\D/g, "");
+    if (!d) return null;
+    if (d.startsWith("00") && (d = d.slice(2)), d.startsWith("54") && (d = d.slice(2), d.startsWith("9") && (d = d.slice(1))), d.startsWith("0") && (d = d.slice(1)), d.length === 12) {
+      let posiciones = d.startsWith("11") ? [2] : [3, 4, 2];
+      for (let i of posiciones)
+        if (d.slice(i, i + 2) === "15") {
+          d = d.slice(0, i) + d.slice(i + 2);
+          break;
+        }
+    }
+    return d.length === 10 ? `549${d}` : null;
   }
 
   // src-prueba/js/pruebas.js
@@ -701,7 +769,33 @@ legend { font-weight: 700; padding: 0 6px; }
     } catch (e) {
       rechazo = e.message;
     }
-    return t("Respaldo de una versión futura se rechaza sin tocar nada", /más nueva/.test(rechazo), rechazo), res2;
+    t("Respaldo de una versión futura se rechaza sin tocar nada", /más nueva/.test(rechazo), rechazo);
+    let dmE = { asig: {
+      "2026-12-03|casa-dia": [{ efectivoId: "a" }],
+      "2026-12-15|nacion-largo": [{ efectivoId: "a" }],
+      "2026-12-06|casa-noche": [{ efectivoId: "a", desde: "19:00", hasta: "23:00" }, { efectivoId: "b", desde: "23:00", hasta: "07:00" }],
+      "2026-12-21|anses": [{ efectivoId: "b" }]
+    }, obs: {} }, pe = fechasPorEfectivo(cfg, dmE, 2026, 12);
+    t("Junta las fechas de cada efectivo, ordenadas", pe.get("a").map((x) => x.fecha.slice(8)).join(",") === "03,06,15" && pe.get("b").length === 2);
+    let msj = armarMensaje({ nombre: "Ana", apellido: "EJEMPLO" }, pe.get("a"), 2026, 12, cfg.plantillaEnvio);
+    t(
+      "Mensaje con sus fechas y horarios",
+      msj.includes("Hola Ana") && msj.includes("diciembre 2026") && msj.includes("• Jue 03/12: Casa de la Provincia, 07 a 19 hs") && msj.includes("• Dom 06/12: Casa de la Provincia de 19:00 a 23:00 hs") && msj.includes("• Mar 15/12: Bco. Nación Largo, 07:15 hs"),
+      msj
+    );
+    let cfgFer = { ...cfg, feriados: [{ id: "f", fecha: "2026-12-15", motivo: "x", cierran: ["nacion"] }] };
+    t("No incluye puestos cerrados por feriado", fechasPorEfectivo(cfgFer, dmE, 2026, 12).get("a").length === 2), t("La huella cambia si cambia la planilla", huella(pe.get("a")) !== huella(pe.get("b")));
+    let malos = [
+      ["221 15 555-1234", "5492215551234"],
+      ["0221 155551234", "5492215551234"],
+      ["+54 9 221 555 1234", "5492215551234"],
+      ["11 15 4444-5555", "5491144445555"],
+      ["2215551234", "5492215551234"],
+      ["2254 15 41-2345", "5492254412345"],
+      ["1234", null],
+      ["", null]
+    ].filter(([a, b]) => telefonoWhatsApp(a) !== b);
+    return t("Teléfonos argentinos a formato WhatsApp", !malos.length, malos.map(([a]) => `${a} → ${telefonoWhatsApp(a)}`).join("; ")), res2;
   }
 
   // src-prueba/_entrada_pruebas.js
